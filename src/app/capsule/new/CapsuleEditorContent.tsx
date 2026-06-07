@@ -1,0 +1,1170 @@
+'use client'
+
+import { useRouter, useSearchParams } from 'next/navigation'
+import { useState, useEffect } from 'react'
+import Link from 'next/link'
+import { motion, AnimatePresence } from 'framer-motion'
+import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
+import { Feather, Mail, ArrowRight, Lock, Clock, CheckCircle2, X, Mic, Image as ImageIcon, Upload, Video, Type, Eye, Star } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
+import { BrandLogo } from '@/components/BrandLogo'
+import VoiceMemoRecorder from '@/components/VoiceMemoRecorder'
+import { TimeKeyRitual } from '@/components/ritual/TimeKeyRitual'
+import { playThudSound, playEchoSound } from '@/lib/sounds'
+
+import { useI18n } from '@/lib/i18n'
+
+export function CapsuleEditorContent() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const draftId = searchParams.get('draft')
+  const { t, dir, locale } = useI18n()
+  
+  const [title, setTitle] = useState('')
+  const [content, setContent] = useState('')
+  const [deliveryDate, setDeliveryDate] = useState('')
+  const [deliveryTime, setDeliveryTime] = useState('09:00')
+  const [isSealing, setIsSealing] = useState(false)
+  const [showSealingRitual, setShowSealingRitual] = useState(false)
+  const [showSuccess, setShowSuccess] = useState(false)
+  const [error, setError] = useState('')
+  const [user, setUser] = useState<any>(null)
+  const [showVoiceMemo, setShowVoiceMemo] = useState(false)
+  const [voiceMemos, setVoiceMemos] = useState<{ blob: Blob; name: string; url?: string }[]>([])
+  const [mediaFiles, setMediaFiles] = useState<{ file: File; preview: string; uploading?: boolean; url?: string; type: 'image' | 'video' }[]>([])
+  const [selectedMood, setSelectedMood] = useState<string>('')
+  const [fontStyle, setFontStyle] = useState<'normal' | 'handwritten' | 'formal'>('handwritten')
+  const [loadingDraft, setLoadingDraft] = useState(!!draftId)
+  const [savingDraft, setSavingDraft] = useState(false)
+  const [showFontPicker, setShowFontPicker] = useState(false)
+  const [showMoodPicker, setShowMoodPicker] = useState(false)
+  const [showOptionalTools, setShowOptionalTools] = useState(true)
+  const [inkDryActive, setInkDryActive] = useState(false)
+  const [matteLayerActive, setMatteLayerActive] = useState(false)
+
+  
+  const supabase = createClient()
+  
+  const moods = [
+    { emoji: '😊', label: t('moodHappy'), color: '#10B981' },
+    { emoji: '😌', label: t('moodCalm'), color: '#3B82F6' },
+    { emoji: '😢', label: t('moodSad'), color: '#6366F1' },
+    { emoji: '😤', label: t('moodFrustrated'), color: '#EF4444' },
+    { emoji: '🤔', label: t('moodThoughtful'), color: '#8B5CF6' },
+    { emoji: '🥰', label: t('moodLoved'), color: '#EC4899' },
+    { emoji: '💪', label: t('moodStrong'), color: '#F59E0B' },
+    { emoji: '🌟', label: t('moodHopeful'), color: '#14B8A6' },
+    { emoji: '😰', label: t('moodAnxious'), color: '#64748B' },
+    { emoji: '🎉', label: t('moodExcited'), color: '#F97316' },
+  ]
+  
+  const fontStyles = [
+    { id: 'handwritten', label: t('fontHandwritten'), font: "'Cormorant Garamond', Georgia, serif", preview: t('fontHandwrittenPreview') },
+    { id: 'formal', label: t('fontModern'), font: "'Inter', sans-serif", preview: t('fontModernPreview') },
+    { id: 'typewriter', label: t('fontTypewriter'), font: "'Courier New', monospace", preview: t('fontTypewriterPreview') },
+  ]
+
+  // Date helpers
+  function formatDisplayDate(date: Date): string {
+    const y = date.getFullYear()
+    const m = (date.getMonth() + 1).toString().padStart(2, '0')
+    const d = date.getDate().toString().padStart(2, '0')
+    return `${y}-${m}-${d}`
+  }
+
+  function formatLongDate(date: Date): string {
+    const intlLocale = locale === 'ar' ? 'ar' : locale === 'en' ? 'en-US' : 'de-DE'
+    return new Intl.DateTimeFormat(intlLocale, { day: 'numeric', month: 'long', year: 'numeric' }).format(date)
+  }
+
+  function addDaysToDate(date: Date, days: number) {
+    const result = new Date(date)
+    result.setDate(result.getDate() + days)
+    return result
+  }
+
+  function addWeeksToDate(date: Date, weeks: number) {
+    return addDaysToDate(date, weeks * 7)
+  }
+
+  function addMonthsToDate(date: Date, months: number) {
+    const result = new Date(date)
+    result.setMonth(result.getMonth() + months)
+    return result
+  }
+
+  function addYearsToDate(date: Date, years: number) {
+    const result = new Date(date)
+    result.setFullYear(result.getFullYear() + years)
+    return result
+  }
+
+  // Load draft if exists
+  useEffect(() => {
+    const checkUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      
+      if (!user) {
+        router.push('/auth')
+        return
+      }
+      
+      setUser(user)
+      
+      if (draftId) {
+        const { data, error } = await supabase
+          .from('capsules')
+          .select('*')
+          .eq('id', draftId)
+          .eq('user_id', user.id)
+          .single()
+        
+        if (data) {
+          setTitle(data.title || '')
+          setContent(data.content || '')
+          if (data.delivery_date) {
+            const date = new Date(data.delivery_date)
+            setDeliveryDate(formatDisplayDate(date))
+            setDeliveryTime(date.toTimeString().slice(0, 5))
+          }
+        }
+        setLoadingDraft(false)
+      }
+    }
+    
+    checkUser()
+  }, [supabase, router, draftId, searchParams])
+
+  // Auto-save draft
+  const saveDraft = async () => {
+    if (!user) return null
+
+    setSavingDraft(true)
+    try {
+      // Default delivery date: +1 week from now (required field)
+      const defaultDeliveryDate = deliveryDate
+        ? new Date(`${deliveryDate}T${deliveryTime}`)
+        : addWeeksToDate(new Date(), 1)
+
+      const capsuleData = {
+        user_id: user.id,
+        title: title || 'Unbenannter Brief',
+        content,
+        status: 'draft',
+        delivery_date: defaultDeliveryDate.toISOString(),
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        is_public: false,
+        // Required lock columns - use reasonable defaults for drafts
+        lock_edit_at: addWeeksToDate(new Date(), 1).toISOString(),
+        lock_delete_at: addWeeksToDate(new Date(), 2).toISOString(),
+        lock_preview_at: addMonthsToDate(new Date(), 6).toISOString(),
+        updated_at: new Date().toISOString(),
+      }
+
+      if (draftId) {
+        const { data, error } = await supabase
+          .from('capsules')
+          .update(capsuleData)
+          .eq('id', draftId)
+          .select()
+          .single()
+
+        if (error) throw error
+        return data
+      } else {
+        const { data, error } = await supabase
+          .from('capsules')
+          .insert([{ ...capsuleData, created_at: new Date().toISOString(), scheduled_at: new Date().toISOString() }])
+          .select()
+          .single()
+
+        if (error) throw error
+
+        // Update URL with draft ID
+        window.history.replaceState(null, '', `/capsule/new?draft=${data.id}`)
+        return data
+      }
+    } catch (err) {
+      console.error('Error saving draft:', err)
+      return null
+    } finally {
+      setSavingDraft(false)
+    }
+  }
+
+  const prepareSealRitual = () => {
+    if (!user) {
+      alert(t('login'))
+      return
+    }
+
+    if (!content.trim()) {
+      setError(t('editorNeedMessage'))
+      return
+    }
+
+    if (!deliveryDate) {
+      setError(t('editorNeedDate'))
+      return
+    }
+
+    const deliveryDateTime = new Date(`${deliveryDate}T${deliveryTime}`)
+    if (deliveryDateTime <= new Date()) {
+      setError(t('editorNeedFuture'))
+      return
+    }
+
+    setError('')
+    setShowSealingRitual(true)
+  }
+
+  // Seal capsule
+  const sealCapsule = async () => {
+    if (!user) {
+      alert(t('login'))
+      return
+    }
+    
+    if (!content.trim()) {
+      setError(t('editorNeedMessage'))
+      return
+    }
+    
+    if (!deliveryDate) {
+      setError(t('editorNeedDate'))
+      return
+    }
+
+    const deliveryDateTime = new Date(`${deliveryDate}T${deliveryTime}`)
+    if (deliveryDateTime <= new Date()) {
+      setError(t('editorNeedFuture'))
+      return
+    }
+
+    setIsSealing(true)
+    setError('')
+
+    // SOUND SYNC: Sound 100ms BEFORE visual impact
+    playThudSound()
+    
+    // Start Ink-Dry animation
+    setInkDryActive(true)
+    
+    // After 1s, show matte layer
+    setTimeout(() => {
+      setMatteLayerActive(true)
+    }, 1000)
+    
+    // After 2s (ink dry complete), play echo
+    setTimeout(() => {
+      playEchoSound()
+    }, 2000)
+
+    try {
+      let mediaUrls: string[] = []
+      let audioUrls: string[] = []
+      
+      // Save draft first to get capsule ID
+      const capsule = await saveDraft()
+      
+      if (!capsule) {
+        throw new Error('Konnte Entwurf nicht speichern. Bitte überprüfe deine Eingaben.')
+      }
+
+
+      
+      // Upload images after we have the capsule ID
+      if (mediaFiles.length > 0) {
+        mediaUrls = await uploadMedia(capsule.id)
+      }
+
+      // Upload voice memos after we have the capsule ID
+      if (voiceMemos.length > 0) {
+        audioUrls = await uploadVoiceMemos(capsule.id)
+      }
+
+      // Update to scheduled with media URLs
+      const { error: updateError } = await supabase
+        .from('capsules')
+        .update({
+          status: 'scheduled',
+          delivery_date: deliveryDateTime.toISOString(),
+          scheduled_at: new Date().toISOString(),
+          images: mediaUrls.length > 0 ? JSON.stringify(mediaUrls) : null,
+          audio_urls: audioUrls.length > 0 ? JSON.stringify(audioUrls) : null,
+        })
+        .eq('id', capsule.id)
+
+      if (updateError) throw updateError
+
+      setShowSuccess(true)
+      
+      setTimeout(() => {
+        router.push('/dashboard')
+      }, 2000)
+    } catch (err: any) {
+      setError(err.message || t('editorSealError'))
+      setInkDryActive(false)
+      setMatteLayerActive(false)
+    } finally {
+      setIsSealing(false)
+    }
+  }
+
+  // Voice memo handlers
+  const handleVoiceMemoSave = (blob: Blob, name: string) => {
+    setVoiceMemos(prev => [...prev, { blob, name }])
+  }
+
+  // Upload media files to Supabase Storage
+  const uploadMedia = async (capsuleId: string): Promise<string[]> => {
+    const uploadedUrls: string[] = []
+    
+    for (const media of mediaFiles) {
+      const ext = media.file.name.split('.').pop() || 'jpg'
+      const fileName = `${capsuleId}/${Date.now()}-${Math.random().toString(36).substr(2, 9)}.${ext}`
+      
+      const { data, error } = await supabase.storage
+        .from('capsule-media')
+        .upload(fileName, media.file, {
+          cacheControl: '3600',
+          upsert: false
+        })
+      
+      if (error) {
+        console.error('Upload error:', error)
+        continue
+      }
+      
+      const { data: urlData } = supabase.storage
+        .from('capsule-media')
+        .getPublicUrl(fileName)
+      
+      uploadedUrls.push(urlData.publicUrl)
+    }
+    
+    return uploadedUrls
+  }
+
+  // Upload voice memos to Supabase Storage
+  const uploadVoiceMemos = async (capsuleId: string): Promise<string[]> => {
+    const uploadedUrls: string[] = []
+    
+    for (const memo of voiceMemos) {
+      const fileName = `${capsuleId}/audio-${Date.now()}-${Math.random().toString(36).substr(2, 9)}.webm`
+      
+      const { data, error } = await supabase.storage
+        .from('capsule-media')
+        .upload(fileName, memo.blob, {
+          cacheControl: '3600',
+          upsert: false
+        })
+      
+      if (error) {
+        console.error('Audio upload error:', error)
+        continue
+      }
+      
+      const { data: urlData } = supabase.storage
+        .from('capsule-media')
+        .getPublicUrl(fileName)
+      
+      uploadedUrls.push(urlData.publicUrl)
+    }
+    
+    return uploadedUrls
+  }
+
+  if (loadingDraft) {
+    return (
+      <div className="min-h-screen flex items-center justify-center" style={{ background: '#FDF8F3' }}>
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 rounded-full animate-spin mx-auto mb-4" style={{ borderColor: '#F5EDE4', borderTopColor: '#722F37' }} />
+          <p style={{ color: '#6B5B4F' }}>{t('editorLoading')}</p>
+        </div>
+      </div>
+    )
+  }
+
+  const hasMessage = content.trim().length > 0
+  const hasDeliveryDate = Boolean(deliveryDate)
+  const hasPersonalDetail = Boolean(title.trim() || selectedMood || voiceMemos.length > 0 || mediaFiles.length > 0)
+  const completionSteps = [
+    { label: t('editorStepWrite'), done: hasMessage },
+    { label: t('editorStepDate'), done: hasDeliveryDate },
+    { label: t('editorStepSeal'), done: hasMessage && hasDeliveryDate },
+  ]
+  const completionPercent = Math.round((completionSteps.filter(step => step.done).length / completionSteps.length) * 100)
+
+  return (
+    <div className="mfm-page min-h-screen">
+      {/* Header */}
+      <header className="sticky top-0 z-40 border-b backdrop-blur-md" style={{ background: 'rgba(255, 251, 247, 0.9)', borderColor: '#EDE4D8' }}>
+        <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
+          <Link href='/dashboard' className="flex items-center gap-2" style={{ color: '#6B5B4F' }}>
+            <ArrowRight className={`w-5 h-5 rotate-180 ${dir === 'rtl' ? 'rtl-flip' : ''}`} />
+            <span className="text-sm">{t('editorBack')}</span>
+          </Link>
+          <BrandLogo size="sm" showText={false} />
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            onClick={saveDraft}
+            disabled={savingDraft}
+          >
+            {savingDraft ? t('editorSaving') : t('editorSaveDraft')}
+          </Button>
+        </div>
+      </header>
+
+      <main className="max-w-4xl mx-auto px-4 py-8 pb-28">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+          {/* Hero */}
+          <div className="mfm-surface-strong rounded-[30px] p-7 sm:p-9 mb-8 text-center relative overflow-hidden">
+            <div className="absolute left-[-5rem] top-[-6rem] h-48 w-48 rounded-full bg-gold/20 blur-3xl" />
+            <div className="relative">
+            <div className="w-16 h-16 rounded-2xl mx-auto mb-4 flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #722F37 0%, #8B3A44 100%)' }}>
+              <Feather className="w-8 h-8 text-white" />
+            </div>
+            <h1 className="text-3xl sm:text-4xl font-bold mb-3 text-ink">
+              {draftId ? t('editorSaveDraft') : t('editorTitle')}
+            </h1>
+            <p className="text-base sm:text-lg max-w-2xl mx-auto text-ink-light">
+              {t('editorIntro')}
+            </p>
+            <div className="mt-7 max-w-xl mx-auto">
+              <div className="flex items-center justify-between text-xs font-semibold text-ink-muted mb-2">
+                {completionSteps.map(step => (
+                  <span key={step.label} className={step.done ? 'text-primary' : ''}>
+                    {step.label}
+                  </span>
+                ))}
+              </div>
+              <div className="h-2 rounded-full bg-parchment overflow-hidden">
+                <motion.div
+                  className="h-full rounded-full bg-primary"
+                  initial={{ width: 0 }}
+                  animate={{ width: `${completionPercent}%` }}
+                  transition={{ duration: 0.35 }}
+                />
+              </div>
+            </div>
+            </div>
+          </div>
+
+          {/* Error */}
+          <AnimatePresence>
+            {error && (
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="mb-6 p-4 rounded-xl"
+                style={{ background: '#FEF2F2', border: '1px solid #FCA5A5' }}
+              >
+                <p className="text-sm" style={{ color: '#DC2626' }}>{error}</p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Form */}
+          <div className="space-y-6">
+            <section className="mfm-surface-strong rounded-[28px] p-5 sm:p-6">
+              <div className="flex items-start gap-4 mb-5">
+                <div className="w-10 h-10 rounded-2xl bg-primary text-white flex items-center justify-center font-bold shrink-0">1</div>
+                <div>
+              <h2 className="text-2xl font-semibold text-ink">{t('editorWriteTitle')}</h2>
+              <p className="text-sm text-ink-light">{t('editorWriteText')}</p>
+                </div>
+              </div>
+            {/* Title */}
+            <Input
+              id="letter-title"
+              data-testid="letter-title"
+              label={t('editorSubject')}
+              placeholder={t('editorSubjectPlaceholder')}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+
+            {/* Content */}
+            <div className="mt-6">
+              <div className="flex items-center justify-between mb-2">
+                <label className="text-sm font-medium" style={{ color: '#4A3428' }}>
+                  {t('editorMessage')}
+                </label>
+                <div className="flex items-center gap-1">
+                  {/* Mood Button */}
+                  <button
+                    onClick={() => setShowMoodPicker(!showMoodPicker)}
+                    className="p-2 rounded-lg transition-all hover:bg-gray-100"
+                    title={t('editorMoodToggle')}
+                  >
+                    {selectedMood ? (
+                      <span className="text-xl">{moods.find(m => m.emoji === selectedMood)?.emoji}</span>
+                    ) : (
+                      <Star className="w-5 h-5" style={{ color: '#722F37' }} />
+                    )}
+                  </button>
+                  
+                  {/* Font Button */}
+                  <button
+                    onClick={() => setShowFontPicker(!showFontPicker)}
+                    className="p-2 rounded-lg transition-all hover:bg-gray-100"
+                    title={t('editorFontToggle')}
+                  >
+                    <Type className="w-5 h-5" style={{ color: '#722F37' }} />
+                  </button>
+
+                  {/* AI Assistant */}
+                  <AIAssistButton content={content} setContent={setContent} />
+                </div>
+              </div>
+              
+              {/* Mood Picker Dropdown */}
+              {showMoodPicker && (
+                <div className="mb-3 p-3 rounded-xl" style={{ background: '#FFFBF7', border: '1px solid #EDE4D8' }}>
+                  <p className="text-xs mb-2" style={{ color: '#6B5B4F' }}>{t('editorMoodQuestion')}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {moods.map((mood) => (
+                      <button
+                        key={mood.emoji}
+                        onClick={() => {
+                          setSelectedMood(mood.emoji)
+                          setShowMoodPicker(false)
+                        }}
+                        className="px-3 py-2 rounded-lg text-lg transition-all hover:scale-110"
+                        style={{ 
+                          background: selectedMood === mood.emoji ? mood.color + '20' : '#F5EDE4',
+                          border: selectedMood === mood.emoji ? `2px solid ${mood.color}` : '2px solid transparent'
+                        }}
+                        title={mood.label}
+                      >
+                        {mood.emoji}
+                      </button>
+                    ))}
+                  </div>
+                  {selectedMood && (
+                    <button
+                      onClick={() => setSelectedMood('')}
+                      className="mt-2 text-xs underline"
+                      style={{ color: '#6B5B4F' }}
+                    >
+                      {t('editorMoodClear')}
+                    </button>
+                  )}
+                </div>
+              )}
+              
+              {/* Font Picker Dropdown */}
+              {showFontPicker && (
+                <div className="mb-3 p-3 rounded-xl" style={{ background: '#FFFBF7', border: '1px solid #EDE4D8' }}>
+                  <p className="text-xs mb-2" style={{ color: '#6B5B4F' }}>{t('editorFontToggle')}</p>
+                  <div className="space-y-2">
+                    {fontStyles.map((font) => (
+                      <button
+                        key={font.id}
+                        onClick={() => {
+                          setFontStyle(font.id as any)
+                          setShowFontPicker(false)
+                        }}
+                        className="w-full text-left p-3 rounded-lg transition-all"
+                        style={{ 
+                          background: fontStyle === font.id ? '#722F37' : '#F5EDE4',
+                          color: fontStyle === font.id ? '#fff' : '#4A3428'
+                        }}
+                      >
+                        <div className="font-medium" style={{ fontFamily: font.font }}>{font.label}</div>
+                        <div className="text-xs opacity-70">{font.preview}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              
+              <div className={`relative ${inkDryActive ? 'seal-animation-container' : ''}`}>
+                <textarea
+                  data-testid="letter-content"
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  placeholder={t('editorMessagePlaceholder')}
+                  rows={12}
+                  className={`w-full px-4 py-3 rounded-xl border-2 transition-all focus:outline-none resize-none ${inkDryActive ? 'animate-ink-dry time-weaver-editor' : ''}`}
+                  style={{
+                    background: '#FFFBF7',
+                    borderColor: '#EDE4D8',
+                    color: '#4A3428',
+                    fontFamily: fontStyles.find(f => f.id === fontStyle)?.font,
+                    fontSize: '18px',
+                    lineHeight: '1.8'
+                  }}
+                  onFocus={(e) => e.target.style.borderColor = '#722F37'}
+                  onBlur={(e) => e.target.style.borderColor = '#EDE4D8'}
+                  readOnly={isSealing}
+                />
+                
+                {/* Matte Protection Layer */}
+                <AnimatePresence>
+                  {matteLayerActive && (
+                    <motion.div 
+                      className="matte-overlay rounded-xl"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ duration: 1.5, ease: 'easeInOut' }}
+                    />
+                  )}
+                </AnimatePresence>
+                
+                {/* Visual Stamp (appears during sealing) */}
+                <AnimatePresence>
+                  {isSealing && !showSuccess && (
+                    <motion.div 
+                      className="absolute inset-0 flex items-center justify-center z-20"
+                      initial={{ opacity: 0, scale: 0.5 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.3 }}
+                    >
+                      <div className="w-32 h-32 rounded-full flex items-center justify-center animate-stamp-drop" style={{ background: '#722F37' }}>
+                        <span className="text-white text-2xl font-bold">✦</span>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+              <p className="mt-1 text-xs" style={{ color: '#6B5B4F' }}>
+                {content.length} Zeichen
+                {selectedMood && (
+                  <span className="ml-2">
+                    • <span className="mr-1">{selectedMood}</span>
+                    {moods.find(m => m.emoji === selectedMood)?.label}
+                  </span>
+                )}
+              </p>
+            </div>
+            </section>
+
+            <section className="mfm-surface-strong rounded-[28px] p-5 sm:p-6">
+              <div className="flex items-start gap-4 mb-5">
+                <div className="w-10 h-10 rounded-2xl bg-primary text-white flex items-center justify-center font-bold shrink-0">2</div>
+                <div>
+                  <h2 className="text-2xl font-semibold text-ink">{t('editorDateTitle')}</h2>
+                  <p className="text-sm text-ink-light">{t('editorDateText')}</p>
+                </div>
+              </div>
+
+              {/* Delivery Date */}
+              <div>
+                <label htmlFor="delivery-date" className="block text-sm font-medium mb-2" style={{ color: '#4A3428' }}>
+                  {t('editorDeliveryDate')}
+                </label>
+                <div className="grid grid-cols-2 gap-4">
+                  <input
+                    id="delivery-date"
+                    type="date"
+                    value={deliveryDate}
+                    onChange={(e) => setDeliveryDate(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl border-2 border-parchment-dark bg-surface focus:border-primary focus:outline-none transition-all"
+                    style={{ color: '#4A3428' }}
+                  />
+                  <input
+                    type="time"
+                    value={deliveryTime}
+                    onChange={(e) => setDeliveryTime(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl border-2 border-parchment-dark bg-surface focus:border-primary focus:outline-none transition-all"
+                    style={{ color: '#4A3428' }}
+                  />
+                </div>
+                <p className="mt-2 text-xs" style={{ color: '#6B5B4F' }}>
+                  {t('editorDeliveryTime', { time: deliveryTime || '09:00' })}
+                </p>
+              </div>
+
+              {/* Quick Date Buttons */}
+              <div className="mt-5">
+                <label className="block text-sm font-medium mb-2" style={{ color: '#4A3428' }}>
+                  {t('editorPeriod')}
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { label: t('quickWeek'), days: 7 },
+                    { label: t('quickMonth'), days: 30 },
+                    { label: t('quickThreeMonths'), days: 90 },
+                    { label: t('quickSixMonths'), days: 180 },
+                    { label: t('quickYear'), days: 365 },
+                    { label: t('quickFiveYears'), days: 365 * 5 },
+                  ].map(({ label, days }) => (
+                    <button
+                      key={label}
+                      onClick={() => {
+                        const futureDate = addDaysToDate(new Date(), days)
+                        setDeliveryDate(formatDisplayDate(futureDate))
+                      }}
+                      className="mfm-pressable px-4 py-2 rounded-lg text-sm font-medium transition-all hover:scale-105"
+                      style={{
+                        background: '#F5EDE4',
+                        color: '#4A3428',
+                        border: '1px solid transparent'
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Preview */}
+              {deliveryDate && (
+                <div className="mt-5 p-4 rounded-xl" style={{ background: 'linear-gradient(135deg, rgba(114, 47, 55, 0.05) 0%, rgba(139, 58, 68, 0.05) 100%)', border: '1px solid rgba(114, 47, 55, 0.1)' }}>
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: '#722F37' }}>
+                      <Clock className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium" style={{ color: '#4A3428' }}>
+                        {t('editorDeliveryPreview')}
+                      </p>
+                      <p className="text-base font-semibold" style={{ color: '#722F37' }}>
+                        {formatLongDate(new Date(`${deliveryDate}T${deliveryTime}`))} · {deliveryTime}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <section className="mfm-surface-strong rounded-[28px] p-5 sm:p-6">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start gap-4">
+                  <div className="w-10 h-10 rounded-2xl bg-primary text-white flex items-center justify-center font-bold shrink-0">3</div>
+                  <div>
+                    <h2 className="text-2xl font-semibold text-ink">{t('editorMemoryTitle')}</h2>
+                    <p className="text-sm text-ink-light">{t('editorMemoryText')}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowOptionalTools(!showOptionalTools)}
+                  className="mfm-pressable rounded-xl border border-parchment-dark px-4 py-2 text-sm font-semibold text-primary bg-white/50"
+                >
+                  {showOptionalTools || hasPersonalDetail ? t('editorEdit') : t('editorOptional')}
+                </button>
+              </div>
+
+              {(showOptionalTools || hasPersonalDetail) && (
+                <div className="mt-6 space-y-6">
+                  {/* Voice Memos */}
+                  {voiceMemos.length > 0 && (
+                    <div className="space-y-2">
+                      <label className="block text-sm font-medium" style={{ color: '#4A3428' }}>
+                        {t('editorMemoryCount', { count: voiceMemos.length })}
+                      </label>
+                      <div className="space-y-2">
+                        {voiceMemos.map((memo, i) => (
+                          <div key={i} className="flex items-center justify-between p-3 rounded-xl" style={{ background: '#F5EDE4' }}>
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: '#722F37' }}>
+                                <Mic className="w-5 h-5 text-white" />
+                              </div>
+                              <span className="text-sm" style={{ color: '#4A3428' }}>{memo.name}</span>
+                            </div>
+                            <button onClick={() => setVoiceMemos(prev => prev.filter((_, idx) => idx !== i))}>
+                              <X className="w-5 h-5" style={{ color: '#6B5B4F' }} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Voice Memo Button */}
+                  <button
+                    data-testid="voice-memo-open"
+                    onClick={() => setShowVoiceMemo(true)}
+                    className="mfm-pressable w-full py-4 rounded-xl border-2 border-dashed flex items-center justify-center gap-3 transition-all hover:scale-[1.01]"
+                    style={{ borderColor: '#EDE4D8', background: '#FFFBF7' }}
+                  >
+                    <Mic className="w-5 h-5" style={{ color: '#722F37' }} />
+                    <span className="font-medium" style={{ color: '#722F37' }}>{t('editorVoice')}</span>
+                  </button>
+
+            {/* Image Upload */}
+            <div>
+              <label className="block text-sm font-medium mb-2" style={{ color: '#4A3428' }}>
+                {t('editorMedia')}
+              </label>
+              <input
+                data-testid="media-upload"
+                type="file"
+                id="media-upload"
+                accept="image/*,video/*"
+                multiple
+                className="hidden"
+                onChange={async (e) => {
+                  const files = Array.from(e.target.files || [])
+                  if (files.length === 0) return
+                  
+                  const newFiles = files.map(file => ({
+                    file,
+                    preview: URL.createObjectURL(file),
+                    type: file.type.startsWith('video') ? 'video' as const : 'image' as const
+                  }))
+                  setMediaFiles(prev => [...prev, ...newFiles])
+                  e.target.value = ''
+                }}
+              />
+              <label
+                htmlFor="media-upload"
+                className="w-full py-4 rounded-xl border-2 border-dashed flex items-center justify-center gap-3 transition-all hover:scale-[1.01] cursor-pointer"
+                style={{ borderColor: '#EDE4D8', background: '#FFFBF7' }}
+              >
+                <Upload className="w-5 h-5" style={{ color: '#722F37' }} />
+                <span className="font-medium" style={{ color: '#722F37' }}>{t('editorUpload')}</span>
+              </label>
+              {mediaFiles.length > 0 && (
+                <div className="mt-3 grid grid-cols-3 gap-3">
+                  {mediaFiles.map((media, i) => (
+                    <div key={i} data-testid="media-preview" className="relative aspect-square rounded-xl overflow-hidden" style={{ background: '#F5EDE4' }}>
+                      {media.type === 'video' ? (
+                        <video src={media.preview} className="w-full h-full object-cover" />
+                      ) : (
+                        <img src={media.preview} alt="" className="w-full h-full object-cover" />
+                      )}
+                      {media.type === 'video' && (
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <Video className="w-8 h-8 text-white" style={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.5))' }} />
+                        </div>
+                      )}
+                      <button
+                        onClick={() => {
+                          URL.revokeObjectURL(media.preview)
+                          setMediaFiles(prev => prev.filter((_, idx) => idx !== i))
+                        }}
+                        className="absolute top-1 right-1 w-6 h-6 rounded-full flex items-center justify-center"
+                        style={{ background: 'rgba(0,0,0,0.5)' }}
+                      >
+                        <X className="w-4 h-4 text-white" />
+                      </button>
+                      <div className="absolute inset-x-0 bottom-0 bg-black/55 px-2 py-1 text-[10px] font-medium text-white truncate">
+                        {media.file.name}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+                </div>
+              )}
+            </section>
+
+            {/* Mood Display */}
+            {selectedMood && (
+              <div className="flex items-center gap-2 p-3 rounded-xl" style={{ background: '#F5EDE4' }}>
+                <span className="text-2xl">{selectedMood}</span>
+                <span className="text-sm" style={{ color: '#4A3428' }}>
+                  {t('editorFeelToday')} <strong>{moods.find(m => m.emoji === selectedMood)?.label}</strong>
+                </span>
+              </div>
+            )}
+
+            {/* Preview + Seal Buttons */}
+            <div className="sticky bottom-4 z-30 mfm-surface rounded-2xl p-2 flex gap-2 sm:gap-3">
+              <button
+                onClick={() => {
+                  setError('')
+                  if (!content.trim()) {
+                    setError(t('editorNeedLetter'))
+                    return
+                  }
+                  if (!deliveryDate) {
+                    setError(t('editorNeedDate'))
+                    return
+                  }
+                  // Show preview inline - we'll toggle a preview section
+                  document.getElementById('preview-section')?.scrollIntoView({ behavior: 'smooth' })
+                }}
+                className="mfm-pressable flex-1 px-4 sm:px-6 py-4 rounded-xl border-2 font-medium transition-all flex items-center justify-center gap-2"
+                style={{ 
+                  background: '#FFFBF7',
+                  borderColor: '#722F37',
+                  color: '#722F37'
+                }}
+              >
+                <Eye className="w-5 h-5" />
+                {t('editorPreview')}
+              </button>
+              <Button 
+                size="lg" 
+                className="flex-1 mfm-pressable" 
+                onClick={prepareSealRitual}
+                disabled={isSealing}
+                loading={isSealing}
+              >
+                {isSealing ? (
+                  t('editorSealing')
+                ) : (
+                  <>
+                    <Lock className="w-5 h-5" />
+                    {selectedMood && <span className="ml-2 mr-1">{selectedMood}</span>}
+                    {t('editorSeal')}
+                  </>
+                )}
+              </Button>
+            </div>
+
+            {/* Preview Section */}
+            {content.trim() && deliveryDate && (
+              <div id="preview-section" className="mt-6 p-6 rounded-2xl border-2" style={{ background: '#FFFBF7', borderColor: '#722F37' }}>
+                <div className="flex items-center gap-2 mb-4">
+                  <Eye className="w-5 h-5" style={{ color: '#722F37' }} />
+                  <h3 className="font-semibold" style={{ color: '#722F37' }}>
+                    {t('editorPreviewTitle')}
+                  </h3>
+                </div>
+                
+                {/* Envelope Design */}
+                <div className="rounded-xl overflow-hidden" style={{ background: '#FDF8F3', border: '1px solid #EDE4D8' }}>
+                  {/* Envelope Header */}
+                  <div className="p-4 text-center border-b" style={{ background: '#722F37' }}>
+                    <div className="w-16 h-16 rounded-full mx-auto mb-2 flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.2)' }}>
+                      <Feather className="w-8 h-8 text-white" />
+                    </div>
+                    <p className="text-white text-sm font-medium">{t('editorPreviewLabel')}</p>
+                  </div>
+                  
+                  {/* Letter Content */}
+                  <div className="p-6">
+                    <div className="flex items-center gap-2 mb-4">
+                      {selectedMood && <span className="text-2xl">{selectedMood}</span>}
+                      <h4 className="text-lg font-semibold" style={{ color: '#4A3428' }}>
+                        {title || t('editorDefaultPreviewTitle')}
+                      </h4>
+                    </div>
+                    <div 
+                      className="p-4 rounded-lg whitespace-pre-wrap"
+                      style={{ 
+                        background: '#F5EDE4',
+                        color: '#4A3428',
+                        fontFamily: fontStyles.find(f => f.id === fontStyle)?.font,
+                        fontSize: '16px',
+                        lineHeight: '1.8',
+                        maxHeight: '200px',
+                        overflow: 'hidden'
+                      }}
+                    >
+                      {content}
+                    </div>
+                    {voiceMemos.length > 0 && (
+                      <div className="mt-4 flex items-center gap-2 p-3 rounded-lg" style={{ background: '#F5EDE4' }}>
+                        <Mic className="w-5 h-5" style={{ color: '#722F37' }} />
+                        <span className="text-sm" style={{ color: '#4A3428' }}>
+                          {t('editorMemoryCount', { count: voiceMemos.length })}
+                        </span>
+                      </div>
+                    )}
+                    {mediaFiles.length > 0 && (
+                      <div className="mt-4 flex items-center gap-2 p-3 rounded-lg" style={{ background: '#F5EDE4' }}>
+                        <ImageIcon className="w-5 h-5" style={{ color: '#722F37' }} />
+                        <span className="text-sm" style={{ color: '#4A3428' }}>
+                          {t('editorMediaCount', { count: mediaFiles.length })}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  
+                  {/* Envelope Footer */}
+                  <div className="p-4 text-center border-t" style={{ background: '#F5EDE4', borderColor: '#EDE4D8' }}>
+                    <p className="text-sm" style={{ color: '#6B5B4F' }}>
+                      {t('editorDeliveredOn', { date: formatLongDate(new Date(`${deliveryDate}T${deliveryTime}`)), time: deliveryTime })}
+                    </p>
+                    <p className="text-xs mt-1" style={{ color: '#722F37' }}>
+                      Message Future Me
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </motion.div>
+      </main>
+
+      {/* Voice Memo Recorder */}
+      <VoiceMemoRecorder 
+        isOpen={showVoiceMemo}
+        onClose={() => setShowVoiceMemo(false)}
+        onSave={handleVoiceMemoSave}
+      />
+
+      <AnimatePresence>
+        {showSealingRitual && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-[#0a0806]"
+          >
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="h-full w-full"
+            >
+              <TimeKeyRitual
+                mode="seal"
+                busy={isSealing}
+                onComplete={() => {
+                  setShowSealingRitual(false)
+                  sealCapsule()
+                }}
+              />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Success Modal */}
+      <AnimatePresence>
+        {showSuccess && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 flex items-center justify-center z-50 p-4"
+            style={{ background: 'rgba(0, 0, 0, 0.5)' }}
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              className="w-full max-w-md rounded-3xl p-8 text-center"
+              style={{ background: '#FFFBF7' }}
+            >
+              <div className="w-20 h-20 rounded-full mx-auto mb-6 flex items-center justify-center" style={{ background: '#D1FAE5' }}>
+                <CheckCircle2 className="w-10 h-10" style={{ color: '#059669' }} />
+              </div>
+              <h2 className="text-2xl font-bold mb-2" style={{ color: '#4A3428' }}>
+                {t('editorSuccessTitle')}
+              </h2>
+              <p className="mb-6" style={{ color: '#6B5B4F' }}>
+                {t('editorSuccessText', { date: deliveryDate ? formatLongDate(new Date(`${deliveryDate}T${deliveryTime}`)) : '' }).split('\n').map((line, index) => (
+                  <span key={line}>
+                    {index > 0 && <br />}
+                    {line}
+                  </span>
+                ))}
+              </p>
+              <Button onClick={() => router.push('/dashboard')}>
+                <Mail className="w-5 h-5" />
+                {t('editorOverview')}
+              </Button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+// ─── AI Assistant Button ──────────────────────────────────────────────────
+
+function SparklesIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="#722F37" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9.813 15.904L9 18l-1.06-3.06L5 14l2.94-1.06L9 10l.813 2.94L12.75 14l-2.937.904z" />
+      <path d="M16.5 5.5l.532 1.968L19 8l-1.968.532L16.5 10.5l-.532-1.968L14 8l1.968-.532L16.5 5.5z" />
+      <path d="M12.5 16.5l.319 1.181L14 18l-1.181.319-.319 1.181-.319-1.181L11 18l1.181-.319.319-1.181z" />
+    </svg>
+  )
+}
+
+function AIAssistButton({ content, setContent }: { content: string; setContent: (v: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState<string | null>(null)
+  const [showResult, setShowResult] = useState(false)
+  const [resultText, setResultText] = useState('')
+
+  const actions = [
+    { id: 'spellcheck', label: 'Rechtschreibung prüfen', icon: '✓' },
+    { id: 'polish', label: 'Text polieren', icon: '✨' },
+    { id: 'expand', label: 'Gedanken entfalten', icon: '🌱' },
+    { id: 'continue', label: 'Weiterschreiben', icon: '✍️' },
+  ]
+
+  const handleAction = async (action: string) => {
+    if (!content.trim()) return
+    setLoading(action)
+    try {
+      const res = await fetch('/api/ai/polish', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: content, action }),
+      })
+      const data = await res.json()
+      if (data.result) {
+        setResultText(data.result)
+        setShowResult(true)
+        setOpen(false)
+      }
+    } catch {
+      // silent
+    } finally {
+      setLoading(null)
+    }
+  }
+
+  const applyResult = () => {
+    setContent(resultText)
+    setShowResult(false)
+  }
+
+  return (
+    <>
+      <button
+        onClick={() => setOpen(!open)}
+        className="p-2 rounded-lg transition-all hover:bg-gray-100 relative"
+        title="KI-Assistent"
+      >
+        <SparklesIcon className="w-4 h-4" />
+      </button>
+
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <div className="absolute right-0 top-10 z-20 w-52 p-2 rounded-xl border shadow-lg" style={{ background: '#FFFBF7', borderColor: '#EDE4D8' }}>
+            {actions.map(a => (
+              <button
+                key={a.id}
+                onClick={() => handleAction(a.id)}
+                disabled={loading !== null || !content.trim()}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-ink hover:bg-parchment transition-colors disabled:opacity-40"
+              >
+                <span className="text-lg">{a.icon}</span>
+                {loading === a.id ? 'Wird bearbeitet...' : a.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* Result Modal */}
+      {showResult && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.5)' }}>
+          <motion.div
+            initial={{ scale: 0.95, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="w-full max-w-lg rounded-2xl p-6" style={{ background: '#FFFBF7' }}
+          >
+            <p className="text-sm font-semibold text-primary mb-3">KI-Vorschlag</p>
+            <div className="p-4 rounded-xl text-sm leading-relaxed whitespace-pre-wrap" style={{ background: '#F5EDE4', color: '#4A3428', maxHeight: '300px', overflow: 'auto' }}>
+              {resultText}
+            </div>
+            <div className="flex gap-2 mt-4">
+              <Button size="sm" onClick={applyResult}>Übernehmen</Button>
+              <Button variant="secondary" size="sm" onClick={() => setShowResult(false)}>Verwerfen</Button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+    </>
+  )
+}

@@ -1,0 +1,50 @@
+{
+  "name": "message-future-me-ai",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 8080",
+    "dev:clean": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\" && next dev -p 8080",
+    "build": "next build",
+    "start": "next start",
+    "test:static": "node tests/ritual-static.test.mjs && node tests/i18n-static.test.mjs && node tests/release-ux-static.test.mjs",
+    "test:e2e": "node tests/editor-flow-e2e.mjs",
+    "test:visual": "node tests/visual-smoke-e2e.mjs",
+    "test": "npm run test:static && npm run build",
+    "test:all": "npm run test:static && npm run build && npm run test:e2e && npm run test:visual",
+    "test:hater": "node tests/hater-17-simulation.mjs"
+  },
+  "dependencies": {
+    "@react-three/drei": "^9.108.3",
+    "@react-three/fiber": "^8.17.10",
+    "@supabase/ssr": "^0.10.3",
+    "@supabase/supabase-js": "^2.105.4",
+    "@tiptap/extension-placeholder": "2.1.0",
+    "@tiptap/react": "2.1.0",
+    "@tiptap/starter-kit": "2.1.0",
+    "autoprefixer": "^10.5.0",
+    "clsx": "2.1.0",
+    "date-fns": "3.0.0",
+    "framer-motion": "11.0.0",
+    "lucide-react": "0.400.0",
+    "next": "14.2.0",
+    "react": "18.2.0",
+    "react-dom": "18.2.0",
+    "replicate": "^1.4.0",
+    "resend": "3.0.0",
+    "tailwind-merge": "2.2.0",
+    "three": "^0.160.0",
+    "zod": "3.22.0",
+    "zustand": "4.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "20.0.0",
+    "@types/react": "18.2.0",
+    "@types/react-dom": "18.2.0",
+    "autoprefixer": "10.4.0",
+    "playwright": "^1.59.1",
+    "postcss": "8.4.0",
+    "tailwindcss": "3.4.0",
+    "typescript": "5.3.3"
+  }
+}

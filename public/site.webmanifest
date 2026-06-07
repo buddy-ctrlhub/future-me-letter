@@ -1,0 +1,18 @@
+{
+  "name": "Message Future Me",
+  "short_name": "Future Me",
+  "description": "Schreibe heute einen Brief an dein zukünftiges Ich. Empfange ihn per E-Mail an einem Tag, den du selbst wählst.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FDF8F3",
+  "theme_color": "#722F37",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

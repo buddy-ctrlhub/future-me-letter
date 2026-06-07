@@ -1,0 +1,23 @@
+# dependencies
+node_modules/
+
+# next.js
+.next/
+out/
+
+# local env files
+.env
+.env.local
+.env*.local
+
+# logs
+*.log
+dev-server.log
+dev-server.err.log
+
+# generated verification artifacts
+test-results/
+qa-screenshots/
+
+# vercel
+.vercel/

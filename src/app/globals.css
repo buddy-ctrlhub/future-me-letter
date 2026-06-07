@@ -1,0 +1,523 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --primary: #722F37;
+  --primary-light: #8B3A44;
+  --primary-dark: #5C252D;
+  --secondary: #8B5CF6;
+  --background: #FDF8F3;
+  --background-alt: #F5EDE4;
+  --surface: #FFFBF7;
+  --ink: #4A3428;
+  --ink-light: #6B5B4F;
+  --ink-muted: #8B7355;
+  --success: #10B981;
+  --success-light: #D1FAE5;
+  --warning: #F59E0B;
+  --warning-light: #FEF3C7;
+  --error: #EF4444;
+  --gold: #D4A574;
+  --gold-light: #E8D4B8;
+  --burgundy: #722F37;
+  --rose-soft: #FBE4E8;
+  --parchment: #F5EDE4;
+  --parchment-light: #FDF8F3;
+  --parchment-dark: #EDE4D8;
+
+  /* Brand V1.1 — The Soul Upgrade */
+  --brand-wine: #5A1E24;
+  --brand-bone: #F9F3E6;
+  --brand-ink: #1C1917;
+  --brand-parchment: #EDE4D8;
+
+  /* Obsidian accents */
+  --obsidian: #0F0D0A;
+  --obsidian-light: #1A1612;
+  --obsidian-glass: rgba(26, 22, 18, 0.7);
+  --burgundy-deep: #5A1E24;
+  --burgundy-glow: #8B3A44;
+  --gold-dim: #A68B5B;
+  --ivory: #F9F3E6;
+  --ivory-muted: #B8A88A;
+
+  --shadow-sm: 0 1px 2px 0 rgba(74, 52, 40, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(74, 52, 40, 0.08), 0 2px 4px -1px rgba(74, 52, 40, 0.04);
+  --shadow-lg: 0 10px 15px -3px rgba(74, 52, 40, 0.1), 0 4px 6px -2px rgba(74, 52, 40, 0.05);
+  --shadow-xl: 0 20px 25px -5px rgba(74, 52, 40, 0.1), 0 10px 10px -5px rgba(74, 52, 40, 0.04);
+}
+
+* {
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+}
+
+html,
+body {
+  max-width: 100vw;
+  overflow-x: hidden;
+  background: var(--background);
+  color: var(--ink);
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  line-height: 1.6;
+  text-rendering: optimizeLegibility;
+}
+
+html[dir="rtl"] body {
+  text-align: right;
+}
+
+html[dir="rtl"] .brand-footer {
+  right: auto;
+  left: 18px;
+  text-align: left;
+}
+
+html[dir="rtl"] .rtl-flip {
+  transform: scaleX(-1);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+h1 { font-size: clamp(2.5rem, 6vw, 4.5rem); }
+h2 { font-size: clamp(1.8rem, 4vw, 3rem); }
+h3 { font-size: clamp(1.3rem, 2.5vw, 1.8rem); }
+
+.font-serif {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+.font-typewriter {
+  font-family: 'Courier Prime', 'Courier New', monospace;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+::selection {
+  background: rgba(114, 47, 55, 0.18);
+  color: var(--brand-ink);
+}
+
+:focus-visible {
+  outline: 3px solid rgba(114, 47, 55, 0.28);
+  outline-offset: 3px;
+}
+
+button,
+a,
+input,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.mfm-page {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(212, 165, 116, 0.18), transparent 28rem),
+    radial-gradient(circle at 88% 14%, rgba(114, 47, 55, 0.12), transparent 24rem),
+    linear-gradient(135deg, var(--background) 0%, var(--background-alt) 52%, var(--brand-parchment) 100%);
+  color: var(--ink);
+}
+
+.mfm-surface {
+  background: rgba(255, 251, 247, 0.76);
+  border: 1px solid rgba(237, 228, 216, 0.92);
+  box-shadow: 0 24px 70px rgba(74, 52, 40, 0.10);
+  backdrop-filter: blur(18px);
+}
+
+.mfm-surface-strong {
+  background: rgba(255, 251, 247, 0.94);
+  border: 1px solid rgba(237, 228, 216, 0.95);
+  box-shadow: 0 18px 50px rgba(74, 52, 40, 0.10);
+}
+
+.mfm-neon-shell {
+  position: relative;
+  border: 1px solid rgba(212, 165, 116, 0.35);
+  background: linear-gradient(145deg, rgba(255, 252, 247, 0.86), rgba(251, 244, 236, 0.8));
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.45) inset,
+    0 24px 60px rgba(25, 20, 18, 0.15),
+    0 0 80px rgba(114, 47, 55, 0.08);
+  backdrop-filter: blur(14px);
+}
+
+.mfm-keyline {
+  background: linear-gradient(90deg, transparent, rgba(212, 165, 116, 0.8), transparent);
+  height: 1px;
+}
+
+.mfm-atmo-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.08;
+  background-image:
+    linear-gradient(rgba(28, 25, 23, 0.22) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(28, 25, 23, 0.22) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+.mfm-pressable {
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease, background 180ms ease, color 180ms ease;
+}
+
+.mfm-pressable:hover {
+  transform: translateY(-1px);
+}
+
+.mfm-pressable:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.mfm-hairline {
+  background: linear-gradient(90deg, transparent, rgba(114, 47, 55, 0.22), transparent);
+  height: 1px;
+}
+
+.mfm-letter-lines {
+  background-image: linear-gradient(rgba(139, 115, 85, 0.13) 1px, transparent 1px);
+  background-size: 100% 2rem;
+}
+
+.mfm-safe-bottom {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--background-alt);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ink-muted);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-light);
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes drift {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(20px, -20px); }
+  50% { transform: translate(0, -40px); }
+  75% { transform: translate(-20px, -20px); }
+  100% { transform: translate(0, 0); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.5s ease-out forwards;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 4s ease-in-out infinite;
+}
+
+.animate-pulse {
+  animation: pulse 2s ease-in-out infinite;
+}
+
+/* Skeleton Loading */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--background-alt) 25%,
+    var(--surface) 50%,
+    var(--background-alt) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+/* Button Styles */
+.btn-primary {
+  @apply px-6 py-3 bg-primary text-white rounded-xl font-medium transition-all;
+  @apply hover:scale-[1.02] hover:shadow-lg;
+  @apply disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100;
+}
+
+.btn-secondary {
+  @apply px-6 py-3 bg-surface border-2 border-primary text-primary rounded-xl font-medium transition-all;
+  @apply hover:bg-primary hover:text-white;
+  @apply disabled:opacity-50 disabled:cursor-not-allowed;
+}
+
+/* Card Styles */
+.card {
+  @apply bg-surface rounded-2xl border border-parchment-dark shadow-sm p-6;
+}
+
+/* Input Styles */
+.input {
+  @apply w-full px-4 py-3 rounded-xl border-2 border-parchment-dark bg-surface;
+  @apply text-ink placeholder:text-ink-muted;
+  @apply focus:outline-none focus:border-primary transition-all;
+}
+
+/* Glass Effect */
+.glass {
+  @apply bg-white/80 backdrop-blur-md;
+}
+
+/* ============================================
+   Dflr | Message Future Me | 2026.
+   Dieses Werk ist ein persönliches Vermächtnis.
+   ============================================ */
+
+/* Global Watermark - Unten rechts */
+.watermark-bg {
+  position: relative;
+}
+
+.watermark-bg::before {
+  content: "dflr";
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  font-family: 'Georgia', serif;
+  font-style: italic;
+  font-size: 0.78rem;
+  color: #1C1917;
+  opacity: 0.025;
+  letter-spacing: 0.1em;
+  pointer-events: none;
+  z-index: 0;
+  user-select: none;
+  text-shadow: 1px 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+/* Editor Watermark - leise Signatur im Hintergrund */
+.editor-watermark {
+  position: relative;
+}
+
+.editor-watermark::after {
+  content: "1270";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-45deg);
+  font-size: 10rem;
+  color: #5A1E24;
+  opacity: 0.02;
+  font-weight: bold;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Sanfte Kerzen-Animation */
+@keyframes candle-glow {
+  0%, 100% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+  50% {
+    opacity: 0.85;
+    filter: brightness(0.9);
+  }
+}
+
+.animate-candle-glow {
+  animation: candle-glow 3s ease-in-out infinite;
+}
+
+/* Fade-in für Scroll-Animationen */
+.fade-in-section {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.8s ease-out, transform 0.8s ease-out;
+}
+
+.fade-in-section.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Ink-dry effect — der Editor im Schreibmodus */
+.time-weaver-editor {
+  color: #4A3428;
+  transition: color 2s ease-in-out;
+  line-height: 1.8;
+  font-family: 'Courier Prime', 'Courier New', monospace;
+}
+
+/* Matte protection layer — die Schutzschicht */
+.matte-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(253, 248, 243, 0.15);
+  backdrop-filter: contrast(0.95) blur(0.5px);
+  pointer-events: none;
+  z-index: 10;
+}
+
+.seal-animation-container {
+  position: relative;
+  overflow: hidden;
+}
+
+/* Brand Footer — globaler Footer */
+.brand-footer {
+  position: fixed;
+  right: 18px;
+  bottom: 14px;
+  padding: 0;
+  text-align: right;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.42;
+}
+
+.brand-footer-text {
+  font-family: 'Georgia', serif;
+  font-style: italic;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  color: #6B5B4F;
+  opacity: 0.55;
+}
+
+.brand-footer-text-strong {
+  color: #4A3428;
+  font-weight: 500;
+}
+
+@media (max-width: 640px), (max-height: 720px) {
+  .brand-footer {
+    display: none;
+  }
+}
+
+/* SIEGEL STAMP ANIMATION */
+@keyframes stamp-drop {
+  0% {
+    transform: translateY(-20px) scale(1.2);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(5px) scale(0.95);
+    opacity: 1;
+  }
+  80% {
+    transform: translateY(-2px) scale(1.02);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-stamp-drop {
+  animation: stamp-drop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+/* Ink transition */
+@keyframes ink-dry {
+  0% {
+    color: #4A3428;
+  }
+  100% {
+    color: #1C1917;
+  }
+}
+
+.animate-ink-dry {
+  animation: ink-dry 2s ease-in-out forwards;
+}
+
+/* Wax drip effect */
+@keyframes wax-drip {
+  0% {
+    transform: translateY(-100%) scaleY(0);
+    opacity: 0;
+  }
+  20% {
+    transform: translateY(0) scaleY(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(20%) scaleY(1.5);
+    opacity: 0.8;
+  }
+}
+
+.animate-wax-drip {
+  animation: wax-drip 1.5s ease-out forwards;
+}
