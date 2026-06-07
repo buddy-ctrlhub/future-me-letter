@@ -240,7 +240,7 @@ export default function DashboardPage() {
                           <p className="text-sm line-clamp-2" style={{ color: '#6B5B4F' }}>{capsule.content?.replace(/<[^>]*>/g, '').substring(0, 100)}...</p>
                         </div>
                         <div className="flex items-center gap-2">
-                          {process.env.NODE_ENV !== 'production' && (
+                          {capsule.status === 'scheduled' && (
                             <Button variant="ghost" size="sm" onClick={() => handleTestDelivery(capsule.id)} disabled={testingDelivery === capsule.id}>
                               <Send className="w-4 h-4" />
                             </Button>
