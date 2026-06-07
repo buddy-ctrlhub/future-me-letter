@@ -12,12 +12,22 @@ out/
 
 # logs
 *.log
-dev-server.log
-dev-server.err.log
+dev-server.*.log
 
-# generated verification artifacts
-test-results/
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# playwright
+.playwright-cli/
 qa-screenshots/
+test-results/
 
-# vercel
-.vercel/
+# development artifacts
+output/
+prompts/
+docs/
