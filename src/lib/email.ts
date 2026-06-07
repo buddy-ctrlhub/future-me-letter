@@ -1,6 +1,8 @@
 import { Resend } from 'resend'
 
-const resend = new Resend(process.env.RESEND_API_KEY)
+function getResend() {
+  return new Resend(process.env.RESEND_API_KEY || '')
+}
 
 interface SendCapsuleEmailParams {
   capsule: {
@@ -55,7 +57,7 @@ export async function sendCapsuleEmail({
   const t = translations[language]
 
   try {
-    const { data, error } = await resend.emails.send({
+    const { data, error } = await getResend().emails.send({
       from: 'Message Future Me <noreply@contact.messagefutureme.xyz>',
       to: recipientEmail,
       subject: t.subject,
