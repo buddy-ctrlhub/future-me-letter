@@ -1,0 +1,426 @@
+/* Dflr | Message Future Me | 2026. */
+/* Akt II: Das Wiedersehen — Der Moment der Wahrheit. */
+
+'use client'
+
+import { useEffect, useState, useCallback } from 'react'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
+import { motion, AnimatePresence } from 'framer-motion'
+import Link from 'next/link'
+import { createClient } from '@/lib/supabase/client'
+import { Capsule } from '@/lib/types'
+import { Button } from '@/components/ui/Button'
+import { formatDate, getCountdownText } from '@/lib/utils'
+import { ArrowLeft, Calendar, Send, Lock, KeyRound, Shield } from 'lucide-react'
+import { TimeKeyRitual } from '@/components/ritual/TimeKeyRitual'
+import { DustParticles } from '@/components/DustParticles'
+import { useHybridParallax } from '@/lib/parallax'
+
+import { useI18n } from '@/lib/i18n'
+
+export default function CapsuleViewPage() {
+  const params = useParams()
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const { t, dir, locale } = useI18n()
+  const [capsule, setCapsule] = useState<Capsule | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [isSealBreaking, setIsSealBreaking] = useState(false)
+  const [isContentVisible, setIsContentVisible] = useState(false)
+  const [showDust, setShowDust] = useState(false)
+
+  const id = params.id as string
+  const supabase = createClient()
+
+  // Parallax ref for the paper — dezent (±5px), kein Lesen behindern
+  const paperRef = useHybridParallax({ sensitivity: 0.02, maxOffset: 5, smoothing: 0.04 })
+
+  useEffect(() => {
+    const fetchCapsule = async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser()
+
+        if (!user) {
+          router.push('/auth')
+          return
+        }
+
+        const { data, error: fetchError } = await supabase
+          .from('capsules')
+          .select('*')
+          .eq('id', id)
+          .eq('user_id', user.id)
+          .single()
+
+        if (fetchError) {
+          if (fetchError.code === 'PGRST116') {
+            setError(t('openMissing'))
+          } else {
+            setError(t('openMissing'))
+          }
+          return
+        }
+
+        setCapsule(data)
+      } catch (err) {
+        console.error('Error:', err)
+        setError(t('openMissing'))
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchCapsule()
+  }, [id, locale, supabase, router, searchParams, t])
+
+  const handleSealBreak = useCallback(() => {
+    // Stille nach dem Bruch — der Moment der Wahrheit
+    // 1. Dust Particles start
+    setShowDust(true)
+
+    // 2. Brief erscheint mit sanftem Fade-in (nach 800ms)
+    setTimeout(() => {
+      setIsContentVisible(true)
+    }, 800)
+
+    // 3. Seal vollständig verschwunden
+    setIsSealBreaking(true)
+  }, [])
+
+  // Capsule is readable if: status is 'sent'/'delivered' OR delivery date has passed
+  const isReady = capsule?.status === 'sent' || capsule?.status === 'delivered' ||
+    (capsule ? new Date() >= new Date(capsule.delivery_date) : false)
+
+  // Capsule is fully locked only if: scheduled AND delivery date not yet passed
+  const isFullyLocked = capsule?.status === 'scheduled' &&
+    capsule && new Date() < new Date(capsule.delivery_date) &&
+    capsule && new Date() < new Date(capsule.lock_preview_at)
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center" style={{ background: '#FDF8F3' }}>
+        <div className="flex flex-col items-center gap-4">
+          <div
+            className="w-12 h-12 border-4 rounded-full animate-spin"
+            style={{ borderColor: '#F5EDE4', borderTopColor: '#722F37' }}
+          />
+          <p style={{ color: '#6B5B4F', fontFamily: "'Cormorant Garamond', Georgia, serif" }}>
+            {t('openLoading')}
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  if (error || !capsule) {
+    return (
+      <div className="min-h-screen flex items-center justify-center" style={{ background: '#FDF8F3' }}>
+        <div className="text-center px-6">
+          <div
+            className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6"
+            style={{ background: '#FEF2F2' }}
+          >
+            <Lock className="w-8 h-8" style={{ color: '#DC2626' }} />
+          </div>
+          <h1 className="text-2xl font-bold mb-2" style={{ color: '#4A3428', fontFamily: "'Cormorant Garamond', Georgia, serif" }}>
+            {error || t('openMissing')}
+          </h1>
+          <Link href='/dashboard'>
+            <Button>{t('openBack')}</Button>
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen relative overflow-hidden mfm-page">
+      <div className="absolute inset-0 pointer-events-none">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 h-56 w-[44rem] rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute bottom-16 right-8 h-56 w-56 rounded-full bg-gold/20 blur-3xl" />
+      </div>
+      {/* Dust Particles Layer */}
+      <div className="fixed inset-0 pointer-events-none z-40">
+        <DustParticles trigger={showDust} count={45} duration={3500} />
+      </div>
+
+      {/* Header */}
+      <header
+        className="sticky top-0 z-50 border-b backdrop-blur-md"
+        style={{ background: 'rgba(255, 251, 247, 0.9)', borderColor: '#EDE4D8' }}
+      >
+        <div className="max-w-3xl mx-auto px-6 py-4">
+          <Link
+            href='/dashboard'
+            className="inline-flex items-center gap-2 transition-opacity hover:opacity-70"
+            style={{ color: '#6B5B4F' }}
+          >
+            <ArrowLeft className={`w-5 h-5 ${dir === 'rtl' ? 'rtl-flip' : ''}`} />
+            <span className="text-sm font-medium">{t('openBack')}</span>
+          </Link>
+        </div>
+      </header>
+
+      <main className="relative z-10 max-w-3xl mx-auto px-6 py-12">
+
+        {/* LOCKED STATE — Noch nicht verfügbar */}
+        {isFullyLocked ? (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="text-center mfm-neon-shell rounded-[28px] p-8"
+          >
+            <div
+              className="w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-8"
+              style={{ background: 'rgba(114, 47, 55, 0.1)' }}
+            >
+              <Lock className="w-12 h-12" style={{ color: '#722F37' }} />
+            </div>
+
+            <h1 className="text-3xl font-bold mb-4" style={{ color: '#4A3428', fontFamily: "'Cormorant Garamond', Georgia, serif" }}>
+              {t('openLockedTitle')}
+            </h1>
+
+            <p className="text-lg mb-8" style={{ color: '#6B5B4F' }}>
+              {t('openLockedText', { date: formatDate(capsule.delivery_date, locale) })}
+            </p>
+            <div className="mfm-keyline mb-6" />
+
+            <div
+              className="inline-flex items-center gap-3 px-6 py-4 rounded-2xl border"
+              style={{ background: '#FFFBF7', borderColor: '#EDE4D8' }}
+            >
+              <Calendar className="w-6 h-6" style={{ color: '#722F37' }} />
+              <span className="text-lg font-medium" style={{ color: '#4A3428' }}>
+                {getCountdownText(capsule.delivery_date, locale)}
+              </span>
+            </div>
+          </motion.div>
+        ) : isReady ? (
+          <>
+            {/* Meta Info */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mb-8 text-center mfm-neon-shell rounded-[24px] p-5"
+            >
+              <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
+                <span className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                  <KeyRound className="w-3.5 h-3.5" />
+                  {t('openKey')}
+                </span>
+                <span className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/20 px-3 py-1 text-xs font-semibold text-ink">
+                  <Calendar className="w-3.5 h-3.5" />
+                  {t('openArrivalDay')}
+                </span>
+                <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                  <Shield className="w-3.5 h-3.5" />
+                  {t('openSealed')}
+                </span>
+              </div>
+              <div
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium mb-4"
+                style={{
+                  background: capsule.status === 'sent' || capsule.status === 'delivered'
+                    ? '#D1FAE5'
+                    : '#F5EDE4',
+                  color: capsule.status === 'sent' || capsule.status === 'delivered'
+                    ? '#059669'
+                    : '#6B5B4F'
+                }}
+              >
+                {capsule.status === 'sent' || capsule.status === 'delivered' ? (
+                  <>
+                    <Send className="w-4 h-4" />
+                    {t('openArrived')}
+                  </>
+                ) : (
+                  <>
+                    <Calendar className="w-4 h-4" />
+                    {getCountdownText(capsule.delivery_date, locale)}
+                  </>
+                )}
+              </div>
+
+              <p className="text-sm" style={{ color: '#8B7355' }}>
+                {t('openMeta', { created: formatDate(capsule.created_at, locale), delivery: formatDate(capsule.delivery_date, locale) })}
+              </p>
+            </motion.div>
+
+            {/* === AKT II: DAS WIEDERSEHEN === */}
+
+            {/* Warte-Button statt Ritual — ein Tap öffnet den Brief */}
+            <AnimatePresence>
+              {!isSealBreaking && (
+                <motion.div
+                  key="seal-container"
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.8 }}
+                  transition={{ duration: 0.5 }}
+                  className="mb-12"
+                >
+                  <button
+                    onClick={handleSealBreak}
+                    className="group relative mx-auto flex flex-col items-center gap-4"
+                  >
+                    <motion.div
+                      className="flex h-24 w-24 items-center justify-center rounded-full bg-primary text-4xl shadow-xl transition-all group-hover:scale-105 group-hover:shadow-2xl"
+                      whileTap={{ scale: 0.95 }}
+                    >
+                      <span className="text-4xl">💌</span>
+                    </motion.div>
+                    <p className="text-sm font-semibold uppercase tracking-[0.18em] text-ink-light">
+                      Brief öffnen
+                    </p>
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Phase 2: Der Brief entfaltet sich */}
+            <AnimatePresence>
+              {isContentVisible && (
+                <motion.div
+                  ref={paperRef as any}
+                  initial={{ opacity: 0, y: 40 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 1.5,
+                    ease: [0.25, 0.46, 0.45, 0.94]
+                  }}
+                  className="relative"
+                >
+                  {/* Shadow */}
+                  <div
+                    className="absolute inset-0 rounded-2xl transform translate-y-2 translate-x-1"
+                    style={{
+                      background: 'rgba(139, 115, 85, 0.15)',
+                      filter: 'blur(20px)',
+                    }}
+                  />
+
+                  {/* Content Paper — Antique Bone */}
+                  <div
+                    className="relative rounded-2xl p-8 md:p-12 border border-[#e5d7c3]"
+                    style={{
+                      background: '#F9F3E6', // Antique Bone
+                      boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
+                    }}
+                  >
+                    {/* Title */}
+                    {capsule.title && (
+                      <motion.h1
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ delay: 0.3, duration: 1 }}
+                        className="text-2xl md:text-3xl font-bold mb-8"
+                        style={{ color: '#1C1917', fontFamily: "'Cormorant Garamond', Georgia, serif" }}
+                      >
+                        {capsule.title}
+                      </motion.h1>
+                    )}
+
+                    {/* Content */}
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ delay: 0.6, duration: 1.2 }}
+                      className="whitespace-pre-wrap text-lg leading-8"
+                      style={{ color: '#1C1917', fontFamily: "'Courier Prime', 'Courier New', monospace" }}
+                    >
+                      {capsule.content}
+                    </motion.div>
+
+                    {/* Images */}
+                    {capsule.images && (() => {
+                      try {
+                        const images = JSON.parse(capsule.images)
+                        return images.length > 0 ? (
+                          <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            transition={{ delay: 1, duration: 1 }}
+                            className="mt-8 grid grid-cols-2 md:grid-cols-3 gap-4"
+                          >
+                            {images.map((url: string, i: number) => (
+                              <img
+                                key={i}
+                                src={url}
+                                alt={`Bild ${i + 1}`}
+                                className="rounded-xl w-full h-48 object-cover"
+                                style={{ border: '1px solid rgba(28, 25, 23, 0.1)' }}
+                              />
+                            ))}
+                          </motion.div>
+                        ) : null
+                      } catch {
+                        return null
+                      }
+                    })()}
+
+                    {/* Audio */}
+                    {capsule.audio_urls && (() => {
+                      try {
+                        const audioUrls = JSON.parse(capsule.audio_urls)
+                        return audioUrls.length > 0 ? (
+                          <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            transition={{ delay: 1.2, duration: 1 }}
+                            className="mt-8 space-y-4"
+                          >
+                            <h3 className="text-lg font-semibold" style={{ color: '#1C1917', fontFamily: "'Cormorant Garamond', Georgia, serif" }}>
+                              {t('openVoice')}
+                            </h3>
+                            {audioUrls.map((url: string, i: number) => (
+                              <audio key={i} controls className="w-full" style={{ accentColor: '#5A1E24' }}>
+                                <source src={url} type="audio/webm" />
+                              </audio>
+                            ))}
+                          </motion.div>
+                        ) : null
+                      } catch {
+                        return null
+                      }
+                    })()}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Footer Quote — Stille, bedeutungsvolle Stille */}
+            <AnimatePresence>
+              {isContentVisible && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 2, duration: 1.5 }}
+                  className="text-center mt-16"
+                >
+                  <p
+                    className="text-sm italic"
+                    style={{
+                      color: '#8B7355',
+                      fontFamily: "'Cormorant Garamond', Georgia, serif",
+                      letterSpacing: '0.5px'
+                    }}
+                  >
+                    {t('openQuote')}
+                  </p>
+                  <p
+                    className="text-xs mt-4"
+                    style={{ color: 'rgba(139, 115, 85, 0.4)' }}
+                  >
+                    Dflr · Message Future Me
+                  </p>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </>
+        ) : null}
+      </main>
+    </div>
+  )
+}
