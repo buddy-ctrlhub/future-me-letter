@@ -1,35 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { createClient } from '@/lib/supabase/server'
+import { sendCapsuleDeliveredEmail } from '@/lib/email-templates'
 
-// For testing: immediately deliver capsules without email
+// Trigger delivery for a specific capsule (or all pending)
 // GET /api/trigger-delivery?capsule_id=xxx
-// Only available in development or with auth
 
 export async function GET(request: NextRequest) {
-  // Only allow in dev mode or with auth
-  if (process.env.NODE_ENV !== 'development') {
-    return NextResponse.json({ error: 'Nur im Entwicklungsmodus verfügbar' }, { status: 403 })
-  }
   const capsuleId = request.nextUrl.searchParams.get('capsule_id')
   
   try {
     const supabase = createAdminClient()
-    const results: any = { delivered: [], failed: [] }
+    const results: any = { delivered: [], failed: [], errors: [] }
 
-    let capsules
+    let capsules: any[] = []
 
     if (capsuleId) {
       const { data } = await supabase
         .from('capsules')
-        .select('*')
+        .select('*, profiles!inner(email)')
         .eq('id', capsuleId)
-      capsules = data ? [data] : []
+      capsules = data || []
     } else {
       const { data } = await supabase
         .from('capsules')
-        .select('*')
+        .select('*, profiles!inner(email)')
         .eq('status', 'scheduled')
+        .lte('delivery_date', new Date().toISOString())
       capsules = data || []
     }
 
@@ -38,15 +34,39 @@ export async function GET(request: NextRequest) {
     }
 
     for (const capsule of capsules) {
-      const { error } = await supabase
-        .from('capsules')
-        .update({ status: 'sent', sent_at: new Date().toISOString() })
-        .eq('id', capsule.id)
+      try {
+        const email = capsule.profiles?.email
+        if (!email) {
+          results.skipped = (results.skipped || 0) + 1
+          continue
+        }
 
-      if (error) {
-        results.failed.push(capsule.id)
-      } else {
-        results.delivered.push(capsule.id)
+        // Send email
+        const emailResult = await sendCapsuleDeliveredEmail(
+          email,
+          capsule.title || 'Deine Nachricht',
+          capsule.id,
+          new Date(capsule.created_at).toLocaleDateString('de-DE')
+        )
+
+        if (!emailResult.success) {
+          results.failed.push({ id: capsule.id, error: emailResult.error })
+          continue
+        }
+
+        // Update status
+        const { error } = await supabase
+          .from('capsules')
+          .update({ status: 'delivered', sent_at: new Date().toISOString() })
+          .eq('id', capsule.id)
+
+        if (error) {
+          results.failed.push({ id: capsule.id, error: error.message })
+        } else {
+          results.delivered.push(capsule.id)
+        }
+      } catch (err: any) {
+        results.failed.push({ id: capsule.id, error: err.message })
       }
     }
 
