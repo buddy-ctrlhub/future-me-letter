@@ -1,10 +1,12 @@
 import { Resend } from 'resend'
 
-const resend = new Resend(process.env.RESEND_API_KEY)
+function getResend() {
+  return new Resend(process.env.RESEND_API_KEY || '')
+}
 
 async function sendEmail({ to, subject, html }: { to: string, subject: string, html: string }) {
   try {
-    const { data, error } = await resend.emails.send({
+    const { data, error } = await getResend().emails.send({
       from: 'Message Future Me <noreply@contact.messagefutureme.xyz>',
       to,
       subject,
