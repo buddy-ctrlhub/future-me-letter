@@ -9,9 +9,6 @@
   "env": {
     "NEXT_PUBLIC_SUPABASE_URL": "https://mspdbqsrzgncrmbtzjse.supabase.co",
     "NEXT_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_cNzBmL1jQwbUNSODEkunYw_PHswSatR",
-    "NEXT_PUBLIC_APP_URL": "https://www.messagefutureme.xyz",
-    "SUPABASE_SERVICE_ROLE_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1zcGRicXNyemduY3JtYnR6anNlIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3MTc3NzkyNCwiZXhwIjoyMDg3MzUzOTI0fQ.b_yj74ak-0OFjFjCCEGSAZwvoqKOr0mxgGBcYlUHBOc",
-    "RESEND_API_KEY": "re_Rv5Ez1L6_LBLFd8LZhJyvBvdgwBBfQ1gw",
-    "CRON_SECRET": "message-future-me-secret-2026"
+    "NEXT_PUBLIC_APP_URL": "https://www.messagefutureme.xyz"
   }
 }
