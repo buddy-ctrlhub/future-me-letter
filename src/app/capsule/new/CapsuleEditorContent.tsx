@@ -1078,16 +1078,15 @@ function SparklesIcon({ className }: { className?: string }) {
 }
 
 function AIAssistButton({ content, setContent }: { content: string; setContent: (v: string) => void }) {
-  const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState<string | null>(null)
   const [showResult, setShowResult] = useState(false)
   const [resultText, setResultText] = useState('')
 
   const actions = [
-    { id: 'spellcheck', label: 'Rechtschreibung prüfen', icon: '✓' },
-    { id: 'polish', label: 'Text polieren', icon: '✨' },
-    { id: 'expand', label: 'Gedanken entfalten', icon: '🌱' },
-    { id: 'continue', label: 'Weiterschreiben', icon: '✍️' },
+    { id: 'spellcheck', label: 'Rechtschreibung', icon: '✓', desc: 'Fehler korrigieren' },
+    { id: 'polish', label: 'Text polieren', icon: '✨', desc: 'Lesbarer machen' },
+    { id: 'expand', label: 'Entfalten', icon: '🌱', desc: 'Gedanken ausbauen' },
+    { id: 'continue', label: 'Weiterschreiben', icon: '✍️', desc: 'Text fortsetzen' },
   ]
 
   const handleAction = async (action: string) => {
@@ -1103,7 +1102,6 @@ function AIAssistButton({ content, setContent }: { content: string; setContent: 
       if (data.result) {
         setResultText(data.result)
         setShowResult(true)
-        setOpen(false)
       }
     } catch {
       // silent
@@ -1119,32 +1117,24 @@ function AIAssistButton({ content, setContent }: { content: string; setContent: 
 
   return (
     <>
-      <button
-        onClick={() => setOpen(!open)}
-        className="p-2 rounded-lg transition-all hover:bg-gray-100 relative"
-        title="KI-Assistent"
-      >
-        <SparklesIcon className="w-4 h-4" />
-      </button>
-
-      {open && (
-        <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-10 z-20 w-52 p-2 rounded-xl border shadow-lg" style={{ background: '#FFFBF7', borderColor: '#EDE4D8' }}>
-            {actions.map(a => (
-              <button
-                key={a.id}
-                onClick={() => handleAction(a.id)}
-                disabled={loading !== null || !content.trim()}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-ink hover:bg-parchment transition-colors disabled:opacity-40"
-              >
-                <span className="text-lg">{a.icon}</span>
-                {loading === a.id ? 'Wird bearbeitet...' : a.label}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+      {/* AI Actions — immer sichtbar, ein Klick */}
+      <div className="flex flex-wrap gap-1.5">
+        {actions.map(a => (
+          <button
+            key={a.id}
+            onClick={() => handleAction(a.id)}
+            disabled={loading !== null || !content.trim()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all hover:scale-[1.03] active:scale-[0.97] disabled:opacity-40"
+            style={{ background: '#F5EDE4', color: '#4A3428' }}
+            title={a.desc}
+          >
+            <span>{a.icon}</span>
+            {loading === a.id ? (
+              <span className="w-3 h-3 rounded-full animate-spin" style={{ border: '2px solid #EDE4D8', borderTopColor: '#722F37' }} />
+            ) : a.label}
+          </button>
+        ))}
+      </div>
 
       {/* Result Modal */}
       {showResult && (
