@@ -9,6 +9,9 @@
   "env": {
     "NEXT_PUBLIC_SUPABASE_URL": "https://mspdbqsrzgncrmbtzjse.supabase.co",
     "NEXT_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_cNzBmL1jQwbUNSODEkunYw_PHswSatR",
-    "NEXT_PUBLIC_APP_URL": "https://www.messagefutureme.xyz"
+    "NEXT_PUBLIC_APP_URL": "https://www.messagefutureme.xyz",
+    "SUPABASE_SERVICE_ROLE_KEY": "***REMOVED***",
+    "RESEND_API_KEY": "***REMOVED***",
+    "CRON_SECRET": "message-future-me-secret-2026"
   }
 }
