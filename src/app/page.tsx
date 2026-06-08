@@ -180,9 +180,9 @@ export default function HomePage() {
           >
             <div className="mx-auto mb-8 h-px w-16 rounded-full bg-gold" />
             <p className="text-2xl leading-relaxed md:text-4xl" style={{ color: '#4A3428', fontFamily: 'Georgia, serif' }}>
-              „Wir verändern uns jeden Tag ein kleines bisschen.{' '}
-              <span className="italic text-primary">Erinnere dich</span> daran,
-              wer du heute bist, um morgen zu verstehen, wie weit du gekommen bist."
+              {t('homeQuote').split('{highlight}')[0]}
+              <span className="italic text-primary">{t('homeQuoteHighlight')}</span>
+              {t('homeQuote').split('{highlight}')[1]}
             </p>
             <div className="mx-auto mt-8 h-px w-16 rounded-full bg-gold" />
           </motion.div>

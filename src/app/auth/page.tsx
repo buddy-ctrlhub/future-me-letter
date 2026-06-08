@@ -135,10 +135,27 @@ export default function AuthPage() {
         }
       }
       
+      // Sync language preference from profile
+      try {
+        const { data: { user: freshUser } } = await supabase.auth.getUser()
+        if (freshUser) {
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('preferred_language')
+            .eq('id', freshUser.id)
+            .single()
+          if (profile?.preferred_language) {
+            localStorage.setItem('mfm-language', profile.preferred_language)
+          }
+        }
+      } catch {
+        // non-critical
+      }
+
       // Success - redirect
       router.push('/dashboard')
     } catch (err: any) {
-      setError(getFriendlyAuthError(err.message || 'Login fehlgeschlagen'))
+      setError(getFriendlyAuthError(err.message || t('authErrorDefault')))
     } finally {
       setLoading(false)
     }
@@ -284,8 +301,8 @@ export default function AuthPage() {
             <form onSubmit={handleMagicLink} noValidate className="space-y-5">
               <Input
                 type="email"
-                label="E-Mail"
-                placeholder="du@beispiel.de"
+                label={t('authEmailLabel')}
+                placeholder={t('authEmailPlaceholder')}
                 icon={<Mail className="w-5 h-5" />}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -320,8 +337,8 @@ export default function AuthPage() {
             <form onSubmit={handlePasswordLogin} noValidate className="space-y-5">
               <Input
                 type="email"
-                label="E-Mail"
-                placeholder="du@beispiel.de"
+                label={t('authEmailLabel')}
+                placeholder={t('authEmailPlaceholder')}
                 icon={<Mail className="w-5 h-5" />}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}

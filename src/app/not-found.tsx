@@ -5,33 +5,10 @@ import { motion } from 'framer-motion'
 import { Home, Search, KeyRound } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { BrandLogo } from '@/components/BrandLogo'
-import { useI18n, Locale } from '@/lib/i18n'
-
-
-const notFoundCopy: Record<Locale, { title: string; text: string; home: string; dashboard: string }> = {
-  de: {
-    title: 'Dieser Bereich ist verschlossen',
-    text: 'Für diesen Pfad gibt es gerade keine Zeitkapsel. Geh zurück zu deinen Zeitkapseln oder starte neu.',
-    home: 'Zurück zur Startseite',
-    dashboard: 'Zu meinen Zeitkapseln',
-  },
-  en: {
-    title: 'This area is locked',
-    text: 'There is no time capsule for this path right now. Go back to your time capsules or start again.',
-    home: 'Back to home',
-    dashboard: 'To my time capsules',
-  },
-  ar: {
-    title: 'هذه المنطقة مغلقة',
-    text: 'لا توجد كبسولة زمنية لهذا المسار الآن. ارجع إلى كبسولاتك أو ابدأ من جديد.',
-    home: 'رجوع إلى البداية',
-    dashboard: 'إلى كبسولاتي',
-  },
-}
+import { useI18n } from '@/lib/i18n'
 
 export default function NotFound() {
-  const { locale } = useI18n()
-  const copy = notFoundCopy[locale]
+  const { t } = useI18n()
 
   return (
     <div className="mfm-page min-h-screen flex items-center justify-center px-6">
@@ -72,7 +49,7 @@ export default function NotFound() {
           className="text-2xl font-semibold mb-4"
           style={{ color: '#4A3428' }}
         >
-          {copy.title}
+          {t('notFoundTitle')}
         </motion.h2>
 
         <motion.p
@@ -82,7 +59,7 @@ export default function NotFound() {
           className="text-lg mb-8"
           style={{ color: '#6B5B4F' }}
         >
-          {copy.text}
+          {t('notFoundText')}
         </motion.p>
 
         {/* Actions */}
@@ -95,13 +72,13 @@ export default function NotFound() {
           <Link href="/">
             <Button variant="secondary">
               <Home className="w-4 h-4" />
-              {copy.home}
+              {t('notFoundHome')}
             </Button>
           </Link>
           <Link href='/dashboard'>
             <Button>
               <KeyRound className="w-4 h-4" />
-              {copy.dashboard}
+              {t('notFoundDashboard')}
             </Button>
           </Link>
         </motion.div>
