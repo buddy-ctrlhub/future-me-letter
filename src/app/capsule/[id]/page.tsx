@@ -250,31 +250,20 @@ export default function CapsuleViewPage() {
 
             {/* === AKT II: DAS WIEDERSEHEN === */}
 
-            {/* Warte-Button statt Ritual — ein Tap öffnet den Brief */}
+            {/* Opening Ritual — zieh den Brief aus dem Umschlag */}
             <AnimatePresence>
               {!isSealBreaking && (
                 <motion.div
-                  key="seal-container"
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.8 }}
-                  transition={{ duration: 0.5 }}
-                  className="mb-12"
+                  key="ritual-container"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="fixed inset-0 z-50 bg-[#0a0806]"
                 >
-                  <button
-                    onClick={handleSealBreak}
-                    className="group relative mx-auto flex flex-col items-center gap-4"
-                  >
-                    <motion.div
-                      className="flex h-24 w-24 items-center justify-center rounded-full bg-primary text-4xl shadow-xl transition-all group-hover:scale-105 group-hover:shadow-2xl"
-                      whileTap={{ scale: 0.95 }}
-                    >
-                      <span className="text-4xl">💌</span>
-                    </motion.div>
-                    <p className="text-sm font-semibold uppercase tracking-[0.18em] text-ink-light">
-                      Brief öffnen
-                    </p>
-                  </button>
+                  <TimeKeyRitual
+                    mode="unlock"
+                    onComplete={handleSealBreak}
+                  />
                 </motion.div>
               )}
             </AnimatePresence>
