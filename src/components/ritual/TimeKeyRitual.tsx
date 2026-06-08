@@ -340,12 +340,12 @@ export function TimeKeyRitual({
             animate={{ opacity: phase === 'done' ? 0 : 0.8 }}
           >
             {phase === 'intro'
-              ? mode === 'seal' ? 'Siegel bereit' : 'Siegel intakt'
+              ? mode === 'seal' ? t('ritualReady') : t('ritualIntact')
               : phase === 'done'
               ? ''
               : mode === 'seal'
-              ? '🔴 Zum Versiegeln tippen'
-              : '💎 Zum Brechen tippen'}
+              ? t('ritualTapSeal')
+              : t('ritualTapBreak')}
           </motion.p>
         </motion.button>
 
@@ -358,8 +358,8 @@ export function TimeKeyRitual({
             transition={{ duration: 2, repeat: Infinity }}
           >
             {mode === 'seal'
-              ? 'Einmal versiegelt, für immer bewahrt'
-              : 'Der Bruch des Siegels befreit die Vergangenheit'}
+              ? t('ritualSealSubtext')
+              : t('ritualUnsealSubtext')}
           </motion.p>
         )}
       </div>

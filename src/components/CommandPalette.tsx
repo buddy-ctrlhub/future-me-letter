@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Home, KeyRound, LayoutDashboard, PenSquare, Search, X } from 'lucide-react'
+import { useI18n } from '@/lib/i18n'
 
 type Action = {
   id: string
@@ -12,17 +13,18 @@ type Action = {
   icon: React.ComponentType<{ className?: string }>
 }
 
-const actions: Action[] = [
-  { id: 'home', label: 'Startseite', hint: 'Zur Hauptansicht', href: '/', icon: Home },
-  { id: 'auth', label: 'Login', hint: 'Schlüssel / Passwort', href: '/auth', icon: KeyRound },
-  { id: 'dashboard', label: 'Dashboard', hint: 'Briefe und Übersicht', href: '/dashboard', icon: LayoutDashboard },
-  { id: 'new-capsule', label: 'Neuer Brief', hint: 'Direkt schreiben', href: '/capsule/new', icon: PenSquare },
-]
-
 export function CommandPalette() {
+  const { t } = useI18n()
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
+
+  const actions: Action[] = useMemo(() => [
+    { id: 'home', label: t('cmdHome'), hint: t('cmdHomeHint'), href: '/', icon: Home },
+    { id: 'auth', label: t('cmdAuth'), hint: t('cmdAuthHint'), href: '/auth', icon: KeyRound },
+    { id: 'dashboard', label: t('cmdDashboard'), hint: t('cmdDashboardHint'), href: '/dashboard', icon: LayoutDashboard },
+    { id: 'new-capsule', label: t('cmdNewCapsule'), hint: t('cmdNewCapsuleHint'), href: '/capsule/new', icon: PenSquare },
+  ], [t])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -30,7 +32,7 @@ export function CommandPalette() {
     return actions.filter((item) => {
       return item.label.toLowerCase().includes(q) || item.hint.toLowerCase().includes(q)
     })
-  }, [query])
+  }, [query, actions])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -64,12 +66,12 @@ export function CommandPalette() {
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Schnell springen..."
+            placeholder={t('cmdSearch')}
             className="w-full bg-transparent outline-none text-sm text-ink placeholder:text-ink-muted"
           />
           <button
             type="button"
-            aria-label="Schließen"
+            aria-label={t('cmdClose')}
             onClick={() => setOpen(false)}
             className="rounded-lg p-1.5 hover:bg-parchment"
           >
@@ -79,7 +81,7 @@ export function CommandPalette() {
 
         <div className="p-2">
           {filtered.length === 0 ? (
-            <p className="px-3 py-7 text-sm text-ink-light text-center">Keine Treffer</p>
+            <p className="px-3 py-7 text-sm text-ink-light text-center">{t('cmdNoResults')}</p>
           ) : (
             <div className="space-y-1">
               {filtered.map((item) => {
