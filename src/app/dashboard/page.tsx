@@ -154,53 +154,77 @@ export default function DashboardPage() {
 
         {/* Stats */}
         <div className="grid grid-cols-1 gap-6 mb-12 md:grid-cols-3">
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
-            className="p-6 rounded-2xl border" style={{ background: '#FFFBF7', borderColor: '#EDE4D8' }}>
-            <div className="flex items-center gap-4">
-              <div className="flex items-center justify-center w-14 h-14 rounded-xl" style={{ background: '#FEF3C7' }}>
-                <FileText className="w-7 h-7" style={{ color: '#D97706' }} />
-              </div>
-              <div>
-                <p className="text-3xl font-bold" style={{ color: '#4A3428' }}>{drafts.length}</p>
-                <p className="text-sm" style={{ color: '#6B5B4F' }}>Entwürfe</p>
-              </div>
-            </div>
-          </motion.div>
-
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
-            className="p-6 rounded-2xl border" style={{ background: 'linear-gradient(135deg, rgba(114, 47, 55, 0.05) 0%, rgba(139, 58, 68, 0.05) 100%)', borderColor: 'rgba(114, 47, 55, 0.2)' }}>
-            <div className="flex items-center gap-4">
-              <div className="flex items-center justify-center w-14 h-14 rounded-xl" style={{ background: 'rgba(114, 47, 55, 0.1)' }}>
-                <Clock className="w-7 h-7" style={{ color: '#722F37' }} />
-              </div>
-              <div>
-                <p className="text-3xl font-bold" style={{ color: '#4A3428' }}>{pendingCapsules.length}</p>
-                <p className="text-sm" style={{ color: '#6B5B4F' }}>Unterwegs</p>
-              </div>
-            </div>
-          </motion.div>
-
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}
-            className="p-6 rounded-2xl border" style={{ background: '#D1FAE5', borderColor: '#A7F3D0' }}>
-            <div className="flex items-center gap-4">
-              <div className="flex items-center justify-center w-14 h-14 rounded-xl" style={{ background: '#BBF7D0' }}>
-                <Send className="w-7 h-7" style={{ color: '#059669' }} />
-              </div>
-              <div>
-                <p className="text-3xl font-bold" style={{ color: '#4A3428' }}>{sentCapsules.length}</p>
-                <p className="text-sm" style={{ color: '#6B5B4F' }}>Angekommen</p>
-              </div>
-            </div>
-          </motion.div>
+          {[
+            { label: 'Entwürfe', count: drafts.length, icon: FileText, bg: '#FEF3C7', color: '#D97706', delay: 0.1 },
+            { label: 'Unterwegs', count: pendingCapsules.length, icon: Clock, bg: 'rgba(114, 47, 55, 0.1)', color: '#722F37', delay: 0.2 },
+            { label: 'Angekommen', count: sentCapsules.length, icon: Send, bg: '#BBF7D0', color: '#059669', delay: 0.3 },
+          ].map((stat) => {
+            const Icon = stat.icon
+            return (
+              <motion.div
+                key={stat.label}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: stat.delay }}
+                whileHover={{ y: -3, scale: 1.01 }}
+                className="p-6 rounded-2xl border transition-shadow hover:shadow-lg cursor-default"
+                style={{ background: '#FFFBF7', borderColor: '#EDE4D8' }}
+              >
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center justify-center w-14 h-14 rounded-xl transition-transform group-hover:scale-110" style={{ background: stat.bg }}>
+                    <Icon className="w-7 h-7" style={{ color: stat.color }} />
+                  </div>
+                  <div>
+                    <motion.p
+                      className="text-3xl font-bold"
+                      style={{ color: '#4A3428' }}
+                      key={stat.count}
+                      initial={{ scale: 1.3 }}
+                      animate={{ scale: 1 }}
+                    >
+                      {stat.count}
+                    </motion.p>
+                    <p className="text-sm" style={{ color: '#6B5B4F' }}>{stat.label}</p>
+                  </div>
+                </div>
+              </motion.div>
+            )
+          })}
         </div>
 
         {/* Create New */}
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} className="mb-12">
-          <Link href='/capsule/new'>
-            <Button size="lg" className="w-full md:w-auto">
-              <Plus className="w-5 h-5" />
-              Neuen Brief schreiben
-            </Button>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="mb-12"
+        >
+          <Link href='/capsule/new' className="group inline-block">
+            <motion.div
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              className="relative overflow-hidden rounded-2xl"
+              style={{
+                background: 'linear-gradient(135deg, #722F37 0%, #8B3A44 50%, #722F37 100%)',
+                boxShadow: '0 4px 20px rgba(114,47,55,0.25)',
+              }}
+            >
+              {/* Animated shimmer */}
+              <motion.div
+                className="absolute inset-0"
+                style={{
+                  background: 'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.1) 50%, transparent 100%)',
+                }}
+                animate={{ x: ['-100%', '100%'] }}
+                transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
+              />
+              <div className="relative flex items-center gap-3 px-8 py-4">
+                <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-white/20">
+                  <Plus className="w-5 h-5 text-white" />
+                </div>
+                <span className="font-semibold text-white text-lg">Neuen Brief schreiben</span>
+              </div>
+            </motion.div>
           </Link>
         </motion.div>
 
@@ -225,32 +249,45 @@ export default function DashboardPage() {
 
                   {/* SCHEDULED + locked */}
                   {capsule.status === 'scheduled' && !isCapsuleOpenable(capsule) && (
-                    <div className="p-6 rounded-2xl border overflow-hidden relative" style={{ background: 'rgba(255, 255, 255, 0.8)', borderColor: 'rgba(255, 255, 255, 0.3)' }}>
+                    <motion.div
+                      whileHover={{ y: -2, boxShadow: '0 8px 25px rgba(0,0,0,0.06)' }}
+                      className="p-6 rounded-2xl border overflow-hidden relative transition-shadow"
+                      style={{ background: 'rgba(255, 255, 255, 0.8)', borderColor: 'rgba(237, 228, 216, 0.6)' }}
+                    >
                       <div className="absolute inset-0" style={{ background: 'linear-gradient(135deg, rgba(114, 47, 55, 0.03) 0%, transparent 50%, rgba(139, 58, 68, 0.03) 100%)' }} />
-                      <div className="relative z-10 flex items-start justify-between gap-4">
-                        <div className="flex-1">
+                      {/* Timeline dot */}
+                      <div className="absolute left-0 top-0 bottom-0 w-1 rounded-full" style={{ background: 'linear-gradient(to bottom, #722F37, #D4A574)' }} />
+                      <div className="relative z-10 flex items-start justify-between gap-4 pl-4">
+                        <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-3 mb-3">
-                            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full border" style={{ background: 'rgba(255, 255, 255, 0.8)', borderColor: 'rgba(255, 255, 255, 0.5)' }}>
+                            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full border" style={{ background: 'rgba(255, 255, 255, 0.8)', borderColor: 'rgba(237, 228, 216, 0.8)' }}>
                               <Lock className="w-3.5 h-3.5" style={{ color: '#722F37' }} />
                               <span className="text-xs font-medium" style={{ color: '#4A3428' }}>Öffnet {getCountdownText(capsule.delivery_date, locale)}</span>
                             </div>
-                            <span className="text-xs" style={{ color: '#6B5B4F' }}>{formatDate(capsule.delivery_date, locale)}</span>
+                            <span className="text-xs" style={{ color: '#8B7355' }}>{formatDate(capsule.delivery_date, locale)}</span>
                           </div>
                           <h3 className="text-lg font-semibold mb-1" style={{ color: '#4A3428' }}>{capsule.title || 'Unbenannter Brief'}</h3>
                           <p className="text-sm line-clamp-2" style={{ color: '#6B5B4F' }}>{capsule.content?.replace(/<[^>]*>/g, '').substring(0, 100)}...</p>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 shrink-0">
                           {capsule.status === 'scheduled' && (
-                            <Button variant="ghost" size="sm" onClick={() => handleTestDelivery(capsule.id)} disabled={testingDelivery === capsule.id}>
-                              <Send className="w-4 h-4" />
-                            </Button>
+                            <motion.div whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}>
+                              <Button variant="ghost" size="sm" onClick={() => handleTestDelivery(capsule.id)} disabled={testingDelivery === capsule.id}>
+                                <Send className="w-4 h-4" />
+                              </Button>
+                            </motion.div>
                           )}
-                          <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: 'rgba(255, 255, 255, 0.8)', border: '1px solid rgba(255, 255, 255, 0.5)' }}>
-                            <Lock className="w-4 h-4" style={{ color: '#722F37' }} />
+                          <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: 'rgba(255, 255, 255, 0.8)', border: '1px solid rgba(237, 228, 216, 0.8)' }}>
+                            <motion.div
+                              animate={capsule.status === 'scheduled' ? { opacity: [0.6, 1, 0.6] } : {}}
+                              transition={{ duration: 2.5, repeat: Infinity }}
+                            >
+                              <Lock className="w-4 h-4" style={{ color: '#722F37' }} />
+                            </motion.div>
                           </div>
                         </div>
                       </div>
-                    </div>
+                    </motion.div>
                   )}
 
                   {/* SENT / DELIVERED / openable */}
