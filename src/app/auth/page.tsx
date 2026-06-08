@@ -116,9 +116,6 @@ export default function AuthPage() {
           const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
             email,
             password,
-            options: {
-              emailConfirm: false,
-            }
           })
           
           if (signUpError) throw signUpError
@@ -139,8 +136,8 @@ export default function AuthPage() {
       try {
         const { data: { user: freshUser } } = await supabase.auth.getUser()
         if (freshUser) {
-          const { data: profile } = await supabase
-            .from('profiles')
+          const { data: profile } = await (supabase
+            .from('profiles') as any)
             .select('preferred_language')
             .eq('id', freshUser.id)
             .single()

@@ -113,18 +113,19 @@ export function CapsuleEditorContent() {
       setUser(user)
       
       if (draftId) {
-        const { data, error } = await supabase
-          .from('capsules')
+        const { data, error } = await (supabase
+          .from('capsules') as any)
           .select('*')
           .eq('id', draftId)
           .eq('user_id', user.id)
           .single()
         
         if (data) {
-          setTitle(data.title || '')
-          setContent(data.content || '')
-          if (data.delivery_date) {
-            const date = new Date(data.delivery_date)
+          const d = data as any
+          setTitle(d.title || '')
+          setContent(d.content || '')
+          if (d.delivery_date) {
+            const date = new Date(d.delivery_date)
             setDeliveryDate(formatDisplayDate(date))
             setDeliveryTime(date.toTimeString().slice(0, 5))
           }
@@ -162,22 +163,22 @@ export function CapsuleEditorContent() {
         updated_at: new Date().toISOString(),
       }
 
-      if (draftId) {
-        const { data, error } = await supabase
-          .from('capsules')
-          .update(capsuleData)
-          .eq('id', draftId)
-          .select()
-          .single()
+        if (draftId) {
+          const { data, error } = await (supabase
+            .from('capsules') as any)
+            .update(capsuleData)
+            .eq('id', draftId)
+            .select()
+            .single()
 
         if (error) throw error
         return data
       } else {
-        const { data, error } = await supabase
-          .from('capsules')
-          .insert([{ ...capsuleData, created_at: new Date().toISOString(), scheduled_at: new Date().toISOString() }])
-          .select()
-          .single()
+          const { data, error } = await (supabase
+            .from('capsules') as any)
+            .insert([{ ...capsuleData, created_at: new Date().toISOString(), scheduled_at: new Date().toISOString() }])
+            .select()
+            .single()
 
         if (error) throw error
 
@@ -285,8 +286,8 @@ export function CapsuleEditorContent() {
       }
 
       // Update to scheduled with media URLs
-      const { error: updateError } = await supabase
-        .from('capsules')
+      const { error: updateError } = await (supabase
+        .from('capsules') as any)
         .update({
           status: 'scheduled',
           delivery_date: deliveryDateTime.toISOString(),
@@ -294,7 +295,7 @@ export function CapsuleEditorContent() {
           images: mediaUrls.length > 0 ? JSON.stringify(mediaUrls) : null,
           audio_urls: audioUrls.length > 0 ? JSON.stringify(audioUrls) : null,
         })
-        .eq('id', capsule.id)
+        .eq('id', (capsule as any).id)
 
       if (updateError) throw updateError
 
