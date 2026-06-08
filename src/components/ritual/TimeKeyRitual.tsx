@@ -1,12 +1,11 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { motion, AnimatePresence, useMotionValue, useSpring } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import { Check } from 'lucide-react'
 import { useI18n } from '@/lib/i18n'
 import {
   playLockClickSound,
-  playPaperReleaseSound,
   triggerHaptic,
 } from '@/lib/sounds'
 
@@ -19,6 +18,11 @@ interface TimeKeyRitualProps {
   className?: string
 }
 
+/* ─────────────────────────────────────────────
+   TimeKeyRitual — Versiegelung & Siegelbruch
+   Akt II: Das Zeit-Siegel / Akt III: Der Bruch
+   ───────────────────────────────────────────── */
+
 export function TimeKeyRitual({
   mode,
   onComplete,
@@ -26,254 +30,361 @@ export function TimeKeyRitual({
   className = '',
 }: TimeKeyRitualProps) {
   const { t } = useI18n()
-  const [phase, setPhase] = useState<'idle' | 'done'>('idle')
+  const [phase, setPhase] = useState<'intro' | 'active' | 'done'>('intro')
   const [completed, setCompleted] = useState(false)
-  const [flapOpen, setFlapOpen] = useState(mode === 'seal')
-  const [letterPulled, setLetterPulled] = useState(false)
-  const containerRef = useRef<HTMLDivElement>(null)
+  const [particles, setParticles] = useState<{ id: number; x: number; y: number; size: number; delay: number }[]>([])
+  const [burstParticles, setBurstParticles] = useState<{ id: number; angle: number; distance: number; size: number; color: string }[]>([])
+  const [cracked, setCracked] = useState(false)
+  const [lightBeam, setLightBeam] = useState(false)
 
-  const dragY = useMotionValue(0)
-  const springY = useSpring(dragY, { stiffness: 300, damping: 30 })
+  // Generate particles on mount
+  useEffect(() => {
+    const p = Array.from({ length: mode === 'seal' ? 30 : 20 }, (_, i) => ({
+      id: i,
+      x: Math.random() * 100,
+      y: Math.random() * 100,
+      size: 1.5 + Math.random() * 3,
+      delay: Math.random() * 2,
+    }))
+    setParticles(p)
 
-  const maxDrag = 100
-  const snapThreshold = 60
+    // Intro → Active after 800ms
+    const t1 = setTimeout(() => setPhase('active'), 800)
+    return () => clearTimeout(t1)
+  }, [mode])
 
-  const pullLetter = () => {
-    setLetterPulled(true)
-    playPaperReleaseSound()
-    triggerHaptic('medium')
+  /* Seal: build wax seal → glow → snap */
+  const runSeal = useCallback(() => {
+    if (completed || busy) return
+    playLockClickSound()
+    triggerHaptic('heavy')
+
+    // Glow flash
+    setLightBeam(true)
+    setTimeout(() => setLightBeam(false), 600)
+
     setTimeout(() => {
       setPhase('done')
-      complete()
-    }, 400)
-  }
+      triggerHaptic('heavy')
+      setTimeout(() => {
+        setCompleted(true)
+        setTimeout(() => onComplete(), 500)
+      }, 400)
+    }, 800)
+  }, [busy, completed, onComplete])
 
-  const onDrag = (_: any, info: { offset: { y: number } }) => {
-    const y = info.offset.y
-    if (mode === 'seal') {
-      if (y < -snapThreshold) setFlapOpen(true)
-      else if (y > snapThreshold) setFlapOpen(false)
-    } else {
-      if (!letterPulled) {
-        if (y < -snapThreshold) setFlapOpen(true)
-      }
-    }
-  }
+  /* Unseal: tap → crack → burst → reveal */
+  const runUnseal = useCallback(() => {
+    if (completed || busy) return
 
-  const onDragEnd = (_: any, info: { offset: { y: number } }) => {
-    const y = info.offset.y
-    if (mode === 'seal') {
-      if (y < -snapThreshold) {
-        setFlapOpen(true)
-        dragY.set(0)
-      } else if (y > snapThreshold) {
-        setFlapOpen(false)
-        playLockClickSound()
-        triggerHaptic('medium')
-        setTimeout(() => {
-          setPhase('done')
-          complete()
-        }, 400)
-        dragY.set(0)
-      } else {
-        dragY.set(0)
-      }
-    } else {
-      if (!letterPulled) {
-        if (y < -snapThreshold) {
-          setFlapOpen(true)
-          pullLetter()
-        } else {
-          setFlapOpen(false)
-          dragY.set(0)
-        }
-      } else {
-        if (y > snapThreshold) {
-          pullLetter()
-        } else {
-          dragY.set(0)
-        }
-      }
-    }
-  }
+    // Crack the seal
+    setCracked(true)
+    playLockClickSound()
+    triggerHaptic('heavy')
+
+    // Light burst
+    setLightBeam(true)
+
+    // Generate burst particles
+    const bp = Array.from({ length: 24 }, (_, i) => ({
+      id: i,
+      angle: (360 / 24) * i + Math.random() * 20,
+      distance: 80 + Math.random() * 120,
+      size: 3 + Math.random() * 5,
+      color: ['#e8bd5a', '#a07028', '#fff8e7', '#722F37', '#ffd700'][Math.floor(Math.random() * 5)],
+    }))
+    setBurstParticles(bp)
+
+    triggerHaptic('medium')
+
+    setTimeout(() => {
+      setPhase('done')
+      setTimeout(() => {
+        setCompleted(true)
+        setTimeout(() => onComplete(), 500)
+      }, 400)
+    }, 1200)
+  }, [busy, completed, onComplete])
 
   const handleTap = () => {
-    if (completed || busy) return
-    if (mode === 'seal') {
-      // Close flap on tap
-      setFlapOpen(false)
-      playLockClickSound()
-      triggerHaptic('medium')
-      setTimeout(() => {
-        setPhase('done')
-        complete()
-      }, 500)
-    } else {
-      if (!letterPulled) {
-        setFlapOpen(true)
-        pullLetter()
-      }
-    }
+    if (phase !== 'active' || completed || busy) return
+    if (mode === 'seal') runSeal()
+    else runUnseal()
   }
 
-  const complete = useCallback(() => {
-    if (completed || busy) return
-    setCompleted(true)
-    triggerHaptic('heavy')
-    setTimeout(() => onComplete(), 400)
-  }, [busy, completed, onComplete])
+  // Auto-complete if busy (AI processing)
+  useEffect(() => {
+    if (busy && phase === 'active') {
+      if (mode === 'seal') runSeal()
+    }
+  }, [busy, phase, mode, runSeal])
 
   return (
     <section
-      ref={containerRef}
       data-testid="time-key-ritual"
-      className={`relative flex h-full w-full touch-none select-none flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[#0a0806] via-[#100d0b] to-[#080706] ${className}`}
+      className={`
+        relative flex h-full w-full touch-none select-none
+        flex-col items-center justify-center overflow-hidden
+        bg-gradient-to-b from-[#0a0806] via-[#100d0b] to-[#080706]
+        ${className}
+      `}
     >
-      {/* Drag-area envelope */}
-      <motion.div
-        drag="y"
-        dragConstraints={{ top: -maxDrag, bottom: maxDrag }}
-        dragElastic={0.2}
-        onDrag={onDrag}
-        onDragEnd={onDragEnd}
-        onClick={handleTap}
-        style={{ y: springY, touchAction: 'none' }}
-        className="z-10 flex cursor-grab flex-col items-center active:cursor-grabbing"
-      >
-        {/* Flap (triangle on top) */}
+      {/* Ambient floating particles (golden dust) */}
+      {particles.map((p) => (
         <motion.div
-          className="origin-bottom"
-          animate={{
-            rotateX: flapOpen ? 0 : -180,
-            opacity: flapOpen ? 1 : 0,
+          key={p.id}
+          className="absolute rounded-full pointer-events-none"
+          style={{
+            left: `${p.x}%`,
+            top: `${p.y}%`,
+            width: p.size,
+            height: p.size,
+            background: mode === 'seal'
+              ? 'radial-gradient(circle, #e8bd5a 0%, rgba(232,189,90,0) 70%)'
+              : 'radial-gradient(circle, rgba(232,189,90,0.6) 0%, rgba(232,189,90,0) 70%)',
           }}
-          transition={{ type: 'spring', stiffness: 200, damping: 22 }}
-          style={{ transformStyle: 'preserve-3d', perspective: '600px' }}
+          initial={{ opacity: 0, scale: 0 }}
+          animate={{
+            opacity: [0, 0.8, 0],
+            scale: [0, 1.5, 0],
+            y: [0, -40 - Math.random() * 60],
+          }}
+          transition={{
+            duration: 3 + Math.random() * 2,
+            delay: p.delay,
+            repeat: Infinity,
+            ease: 'easeInOut',
+          }}
+        />
+      ))}
+
+      {/* Burst particles (unseal only) */}
+      <AnimatePresence>
+        {burstParticles.map((bp) => (
+          <motion.div
+            key={`burst-${bp.id}`}
+            className="absolute rounded-full pointer-events-none"
+            style={{
+              width: bp.size,
+              height: bp.size,
+              background: bp.color,
+              boxShadow: `0 0 ${bp.size * 2}px ${bp.color}`,
+            }}
+            initial={{ x: '50vw', y: '50vh', opacity: 1, scale: 0 }}
+            animate={{
+              x: `calc(50vw + ${Math.cos((bp.angle * Math.PI) / 180) * bp.distance}px)`,
+              y: `calc(50vh + ${Math.sin((bp.angle * Math.PI) / 180) * bp.distance}px)`,
+              opacity: 0,
+              scale: [0, 1.5, 0],
+            }}
+            transition={{ duration: 0.8, ease: 'easeOut' }}
+          />
+        ))}
+      </AnimatePresence>
+
+      {/* Light beam */}
+      <AnimatePresence>
+        {lightBeam && (
+          <motion.div
+            className="absolute inset-0 pointer-events-none"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: mode === 'seal' ? 0.3 : 0.15 }}
+            style={{
+              background: mode === 'seal'
+                ? 'radial-gradient(circle at center, rgba(232,189,90,0.4) 0%, rgba(232,189,90,0.1) 40%, transparent 70%)'
+                : 'radial-gradient(circle at center, rgba(255,248,231,0.8) 0%, rgba(232,189,90,0.3) 30%, transparent 60%)',
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Main ritual content */}
+      <div className="relative z-10 flex flex-col items-center gap-8">
+        {/* === THE SEAL / THE SEAL BREAK === */}
+        <motion.button
+          onClick={handleTap}
+          disabled={phase !== 'active' || completed || busy}
+          className="group relative flex flex-col items-center gap-6 cursor-pointer disabled:cursor-wait"
+          whileTap={mode === 'seal' && phase === 'active' ? { scale: 0.95 } : {}}
         >
-          <svg width="200" height="80" viewBox="0 0 200 80" aria-hidden="true">
-            <polygon
-              points="10,10 100,80 190,10"
-              fill="url(#ep)"
-              stroke="#d4bfa5"
-              strokeWidth="1.5"
-              strokeLinejoin="round"
+          {/* Wax Seal Circle */}
+          <motion.div
+            className="relative flex items-center justify-center"
+            initial={{ scale: 0, rotate: -30 }}
+            animate={{
+              scale: phase === 'done' ? [1, 1.2, 0] : phase === 'intro' ? [0, 1] : 1,
+              rotate: phase === 'done' ? [0, 10, -10, 0] : phase === 'intro' ? [-30, 0] : 0,
+            }}
+            transition={{
+              duration: phase === 'done' ? 0.6 : 0.8,
+              ease: 'easeOut',
+            }}
+          >
+            {/* Outer glow ring */}
+            <motion.div
+              className="absolute rounded-full"
+              style={{
+                width: 200,
+                height: 200,
+                border: '2px solid rgba(232,189,90,0.2)',
+              }}
+              animate={{
+                scale: mode === 'seal' && phase === 'active' ? [1, 1.1, 1] : 1,
+                opacity: mode === 'seal' && phase === 'active' ? [0.3, 0.6, 0.3] : 0.3,
+              }}
+              transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
             />
-            <polygon
-              points="10,10 100,80 190,10"
-              fill="url(#es)"
-              opacity="0.3"
-            />
-          </svg>
-        </motion.div>
 
-        {/* Body (rectangle) */}
-        <div className="relative">
-          <svg width="200" height="140" viewBox="0 0 200 140" aria-hidden="true">
-            <defs>
-              <linearGradient id="ep" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#f5ede0" />
-                <stop offset="100%" stopColor="#e8dcc8" />
-              </linearGradient>
-              <linearGradient id="es" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="rgba(255,240,210,0.2)" />
-                <stop offset="100%" stopColor="rgba(255,240,210,0)" />
-              </linearGradient>
-              <linearGradient id="wb" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#c43a44" />
-                <stop offset="50%" stopColor="#a22a34" />
-                <stop offset="100%" stopColor="#7a1a22" />
-              </linearGradient>
-              <linearGradient id="wg" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#e8bd5a" />
-                <stop offset="100%" stopColor="#a07028" />
-              </linearGradient>
-            </defs>
-
-            {/* Letter paper (slides out on unlock) */}
-            <motion.g
-              animate={{ y: letterPulled ? -200 : 0, opacity: letterPulled ? 0 : 1 }}
-              transition={{ type: 'spring', stiffness: 120, damping: 18 }}
+            {/* Wax seal body */}
+            <motion.div
+              className="rounded-full flex items-center justify-center"
+              style={{
+                width: 140,
+                height: 140,
+                background: mode === 'seal'
+                  ? 'radial-gradient(circle at 35% 35%, #d44a52 0%, #8b1a22 50%, #5a141c 100%)'
+                  : 'radial-gradient(circle at 35% 35%, #8b3a44 0%, #5a141c 50%, #3a0a10 100%)',
+                boxShadow: cracked
+                  ? '0 0 40px rgba(232,189,90,0.3), inset 0 0 30px rgba(0,0,0,0.3)'
+                  : '0 0 20px rgba(232,189,90,0.15), inset 0 0 20px rgba(0,0,0,0.2)',
+              }}
+              animate={
+                mode === 'seal' && phase === 'active'
+                  ? { boxShadow: [
+                      '0 0 20px rgba(232,189,90,0.15), inset 0 0 20px rgba(0,0,0,0.2)',
+                      '0 0 40px rgba(232,189,90,0.4), inset 0 0 20px rgba(0,0,0,0.2)',
+                      '0 0 20px rgba(232,189,90,0.15), inset 0 0 20px rgba(0,0,0,0.2)',
+                    ]}
+                  : mode === 'unlock' && cracked
+                  ? { boxShadow: [
+                      '0 0 40px rgba(232,189,90,0.3), inset 0 0 30px rgba(0,0,0,0.3)',
+                      '0 0 60px rgba(255,248,231,0.5), inset 0 0 30px rgba(0,0,0,0.3)',
+                    ]}
+                  : {}
+              }
+              transition={{ duration: 1.5, repeat: mode === 'seal' && phase === 'active' ? Infinity : 0, ease: 'easeInOut' }}
             >
-              <rect x="16" y="12" width="168" height="118" rx="3" fill="#fffcf5" stroke="#ede0cc" strokeWidth="0.5" />
-              {/* Paper lines */}
-              <line x1="28" y1="36" x2="172" y2="36" stroke="#ede0cc" strokeWidth="1.5" strokeLinecap="round" />
-              <line x1="28" y1="54" x2="152" y2="54" stroke="#ede0cc" strokeWidth="1.5" strokeLinecap="round" />
-              <line x1="28" y1="72" x2="132" y2="72" stroke="#ede0cc" strokeWidth="1.5" strokeLinecap="round" />
-              {/* Tiny text preview */}
-              <text x="28" y="28" fill="#c4ae90" fontFamily="Georgia, serif" fontSize="8" fontStyle="italic">
-                {mode === 'seal' ? '...' : 'Falls du das liest...'}
-              </text>
-            </motion.g>
-
-            {/* Envelope front */}
-            <rect
-              x="4" y="4" width="192" height="132" rx="6"
-              fill="url(#ep)" stroke="#d4bfa5" strokeWidth="1.5"
-            />
-            <rect
-              x="4" y="4" width="192" height="132" rx="6"
-              fill="url(#es)"
-            />
-
-            {/* Envelope lines */}
-            <path d="M 4 10 L 100 72 L 196 10" fill="none" stroke="#d4bfa5" strokeWidth="1" opacity="0.5" />
-            <line x1="100" y1="72" x2="100" y2="136" stroke="#d4bfa5" strokeWidth="1" opacity="0.3" />
-
-            {/* Wax seal (visible when closed) */}
-            {!flapOpen && (
-              <motion.g
-                initial={{ scale: 0, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ type: 'spring', stiffness: 300, damping: 16 }}
+              {/* Golden inner circle */}
+              <div
+                className="rounded-full flex items-center justify-center"
+                style={{
+                  width: 90,
+                  height: 90,
+                  background: 'radial-gradient(circle at 40% 40%, #e8bd5a 0%, #a07028 60%, #7a5a1a 100%)',
+                }}
               >
-                <circle cx="100" cy="70" r="16" fill="url(#wb)" stroke="#5a141c" strokeWidth="1" />
-                <circle cx="100" cy="70" r="11" fill="none" stroke="url(#wg)" strokeWidth="1.5" opacity="0.7" />
-                <text x="100" y="75" textAnchor="middle" fill="url(#wg)" fontFamily="Georgia, serif" fontSize="13" fontWeight="bold" opacity="0.85">M</text>
-              </motion.g>
-            )}
-          </svg>
-        </div>
-      </motion.div>
+                {/* Embossed letter */}
+                <span
+                  className="text-4xl font-bold tracking-wider"
+                  style={{
+                    color: '#5a141c',
+                    textShadow: '0 1px 2px rgba(232,189,90,0.3)',
+                    fontFamily: "'Cormorant Garamond', Georgia, serif",
+                  }}
+                >
+                  {mode === 'seal' ? '∞' : '✦'}
+                </span>
+              </div>
 
-      {/* Instruction */}
-      <motion.p
-        className="mt-10 text-center text-xs font-semibold uppercase tracking-[0.2em] text-[#e7bd7d]/60"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: phase === 'done' ? 0 : 0.8 }}
-      >
-        {phase === 'done' ? '' :
-          mode === 'seal'
-            ? '↓ Nach unten ziehen'
-            : letterPulled ? '' : '↑ Nach oben ziehen'}
-      </motion.p>
+              {/* Crack overlay (unseal) */}
+              {cracked && (
+                <motion.svg
+                  className="absolute inset-0 w-full h-full"
+                  viewBox="0 0 140 140"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  <motion.path
+                    d="M 70 10 L 55 40 L 65 60 L 45 85 L 60 100 L 50 130"
+                    fill="none"
+                    stroke="rgba(255,248,231,0.8)"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    initial={{ pathLength: 0 }}
+                    animate={{ pathLength: 1 }}
+                    transition={{ duration: 0.3 }}
+                  />
+                  <motion.path
+                    d="M 70 10 L 85 35 L 75 55 L 95 75 L 80 95 L 90 120"
+                    fill="none"
+                    stroke="rgba(255,248,231,0.6)"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    initial={{ pathLength: 0 }}
+                    animate={{ pathLength: 1 }}
+                    transition={{ duration: 0.3, delay: 0.15 }}
+                  />
+                  <motion.path
+                    d="M 65 60 L 35 65 L 25 50"
+                    fill="none"
+                    stroke="rgba(255,248,231,0.5)"
+                    strokeWidth="1"
+                    strokeLinecap="round"
+                    initial={{ pathLength: 0 }}
+                    animate={{ pathLength: 1 }}
+                    transition={{ duration: 0.2, delay: 0.3 }}
+                  />
+                </motion.svg>
+              )}
+            </motion.div>
+          </motion.div>
 
-      {/* Drag hint */}
-      {phase !== 'done' && (
-        <motion.p
-          className="mt-2 text-center text-xs text-brand-bone/30"
-          animate={{ y: [0, -3, 0] }}
-          transition={{ repeat: Infinity, duration: 1.6 }}
-        >
-          {mode === 'seal' ? 'Brief schließen' : 'Brief öffnen'}
-        </motion.p>
-      )}
+          {/* Label */}
+          <motion.p
+            className="text-center text-sm font-semibold uppercase tracking-[0.22em]"
+            style={{ color: 'rgba(232,189,90,0.6)' }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: phase === 'done' ? 0 : 0.8 }}
+          >
+            {phase === 'intro'
+              ? mode === 'seal' ? 'Siegel bereit' : 'Siegel intakt'
+              : phase === 'done'
+              ? ''
+              : mode === 'seal'
+              ? '🔴 Zum Versiegeln tippen'
+              : '💎 Zum Brechen tippen'}
+          </motion.p>
+        </motion.button>
 
-      {/* Done check */}
+        {/* Subtext */}
+        {phase === 'active' && (
+          <motion.p
+            className="text-center text-xs"
+            style={{ color: 'rgba(232,189,90,0.3)' }}
+            animate={{ opacity: [0.3, 0.6, 0.3] }}
+            transition={{ duration: 2, repeat: Infinity }}
+          >
+            {mode === 'seal'
+              ? 'Einmal versiegelt, für immer bewahrt'
+              : 'Der Bruch des Siegels befreit die Vergangenheit'}
+          </motion.p>
+        )}
+      </div>
+
+      {/* Completion overlay */}
       <AnimatePresence>
         {phase === 'done' && (
           <motion.div
-            className="fixed inset-0 z-20 flex items-center justify-center bg-[#0a0806]/80"
+            className="fixed inset-0 z-20 flex items-center justify-center"
+            style={{ background: 'rgba(10, 8, 6, 0.8)' }}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           >
             <motion.div
-              className="flex h-28 w-28 items-center justify-center rounded-full border-2 border-emerald-300/40 bg-emerald-400/10"
+              className="flex h-28 w-28 items-center justify-center rounded-full"
+              style={{
+                border: '2px solid rgba(232,189,90,0.4)',
+                background: 'radial-gradient(circle, rgba(232,189,90,0.15) 0%, transparent 70%)',
+              }}
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ type: 'spring', stiffness: 160, damping: 14 }}
             >
-              <Check className="h-12 w-12 text-emerald-300" />
+              <Check className="h-12 w-12" style={{ color: '#e8bd5a' }} />
             </motion.div>
           </motion.div>
         )}

@@ -653,69 +653,78 @@ export function CapsuleEditorContent() {
                 </div>
               </div>
 
-              {/* Delivery Date */}
-              <div>
-                <label htmlFor="delivery-date" className="block text-sm font-medium mb-2" style={{ color: '#4A3428' }}>
-                  {t('editorDeliveryDate')}
-                </label>
-                <div className="grid grid-cols-2 gap-4">
+              {/* Visual timeline preset cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
+                {[
+                  { label: 'Nächste Woche', days: 7, icon: '☕', desc: 'Bald' },
+                  { label: 'Nächster Monat', days: 30, icon: '🌙', desc: 'Bald' },
+                  { label: '3 Monate', days: 90, icon: '🌱', desc: 'Saison' },
+                  { label: '6 Monate', days: 180, icon: '🌸', desc: 'Halbes Jahr' },
+                  { label: '1 Jahr', days: 365, icon: '🎂', desc: 'Jahrestag' },
+                  { label: '5 Jahre', days: 365 * 5, icon: '🌟', desc: 'Langzeit' },
+                ].map(({ label, days, icon }) => {
+                  const future = formatDisplayDate(addDaysToDate(new Date(), days))
+                  const isActive = deliveryDate === future
+                  return (
+                    <motion.button
+                      key={label}
+                      onClick={() => setDeliveryDate(future)}
+                      whileHover={{ scale: 1.03, y: -1 }}
+                      whileTap={{ scale: 0.97 }}
+                      className="relative rounded-xl p-4 text-left transition-all border-2"
+                      style={{
+                        background: isActive ? '#FFFBF7' : '#F5EDE4',
+                        borderColor: isActive ? '#722F37' : 'transparent',
+                      }}
+                    >
+                      <span className="text-lg">{icon}</span>
+                      <p className="text-sm font-semibold mt-1" style={{ color: '#4A3428' }}>{label}</p>
+                      <p className="text-xs" style={{ color: '#6B5B4F' }}>{future}</p>
+                    </motion.button>
+                  )
+                })}
+              </div>
+
+              {/* Exact date/time precision */}
+              <div className="flex flex-col sm:flex-row gap-4 items-end">
+                <div className="flex-1 w-full">
+                  <label className="block text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: '#6B5B4F' }}>
+                    Präzises Datum
+                  </label>
                   <input
                     id="delivery-date"
                     type="date"
                     value={deliveryDate}
                     onChange={(e) => setDeliveryDate(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl border-2 border-parchment-dark bg-surface focus:border-primary focus:outline-none transition-all"
-                    style={{ color: '#4A3428' }}
+                    className="w-full px-4 py-3.5 rounded-xl border-2 bg-white focus:border-primary focus:outline-none transition-all"
+                    style={{ color: '#4A3428', borderColor: '#EDE4D8' }}
                   />
+                </div>
+                <div className="w-full sm:w-40">
+                  <label className="block text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: '#6B5B4F' }}>
+                    Uhrzeit
+                  </label>
                   <input
                     type="time"
                     value={deliveryTime}
                     onChange={(e) => setDeliveryTime(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl border-2 border-parchment-dark bg-surface focus:border-primary focus:outline-none transition-all"
-                    style={{ color: '#4A3428' }}
+                    className="w-full px-4 py-3.5 rounded-xl border-2 bg-white focus:border-primary focus:outline-none transition-all"
+                    style={{ color: '#4A3428', borderColor: '#EDE4D8' }}
                   />
                 </div>
-                <p className="mt-2 text-xs" style={{ color: '#6B5B4F' }}>
-                  {t('editorDeliveryTime', { time: deliveryTime || '09:00' })}
-                </p>
               </div>
-
-              {/* Quick Date Buttons */}
-              <div className="mt-5">
-                <label className="block text-sm font-medium mb-2" style={{ color: '#4A3428' }}>
-                  {t('editorPeriod')}
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    { label: t('quickWeek'), days: 7 },
-                    { label: t('quickMonth'), days: 30 },
-                    { label: t('quickThreeMonths'), days: 90 },
-                    { label: t('quickSixMonths'), days: 180 },
-                    { label: t('quickYear'), days: 365 },
-                    { label: t('quickFiveYears'), days: 365 * 5 },
-                  ].map(({ label, days }) => (
-                    <button
-                      key={label}
-                      onClick={() => {
-                        const futureDate = addDaysToDate(new Date(), days)
-                        setDeliveryDate(formatDisplayDate(futureDate))
-                      }}
-                      className="mfm-pressable px-4 py-2 rounded-lg text-sm font-medium transition-all hover:scale-105"
-                      style={{
-                        background: '#F5EDE4',
-                        color: '#4A3428',
-                        border: '1px solid transparent'
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <p className="mt-2 text-xs" style={{ color: '#8B7355' }}>
+                ⋆ {t('editorDeliveryTime', { time: deliveryTime || '09:00' })}
+              </p>
 
               {/* Preview */}
               {deliveryDate && (
-                <div className="mt-5 p-4 rounded-xl" style={{ background: 'linear-gradient(135deg, rgba(114, 47, 55, 0.05) 0%, rgba(139, 58, 68, 0.05) 100%)', border: '1px solid rgba(114, 47, 55, 0.1)' }}>
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  className="mt-5 p-4 rounded-xl overflow-hidden"
+                  style={{ background: 'linear-gradient(135deg, rgba(114, 47, 55, 0.05) 0%, rgba(139, 58, 68, 0.05) 100%)', border: '1px solid rgba(114, 47, 55, 0.1)' }}
+                >
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: '#722F37' }}>
                       <Clock className="w-5 h-5 text-white" />
@@ -725,11 +734,11 @@ export function CapsuleEditorContent() {
                         {t('editorDeliveryPreview')}
                       </p>
                       <p className="text-base font-semibold" style={{ color: '#722F37' }}>
-                        {formatLongDate(new Date(`${deliveryDate}T${deliveryTime}`))} · {deliveryTime}
+                        {formatLongDate(new Date(`${deliveryDate}T${deliveryTime}`))} · {deliveryTime} Uhr
                       </p>
                     </div>
                   </div>
-                </div>
+                </motion.div>
               )}
             </section>
 

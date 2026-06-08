@@ -102,23 +102,35 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="flex flex-col sm:flex-row items-start gap-3">
               <Link
                 href="/auth"
-                className="inline-flex items-center justify-center gap-3 rounded-2xl bg-primary px-7 py-4 font-semibold text-white shadow-lg transition hover:bg-primary-light"
+                className="group inline-flex items-center justify-center gap-3 rounded-2xl bg-primary px-7 py-4 font-semibold text-white shadow-lg transition-all hover:bg-primary-light hover:shadow-xl hover:scale-[1.02] active:scale-[0.98]"
               >
-                {t('homeStartNow')}
-                <ArrowRight className={`h-5 w-5 ${dir === 'rtl' ? 'rtl-flip' : ''}`} />
+                <span>{t('homeStartNow')}</span>
+                <ArrowRight className={`h-5 w-5 transition-transform group-hover:translate-x-1 ${dir === 'rtl' ? 'rtl-flip' : ''}`} />
               </Link>
-
+              <Link
+                href="/faq"
+                className="group inline-flex items-center justify-center gap-2 rounded-2xl border border-parchment-dark bg-white/50 px-7 py-4 font-semibold text-ink-light transition-all hover:bg-white hover:text-ink hover:shadow-md"
+              >
+                <span>So funktioniert's</span>
+              </Link>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
               {steps.map((label, index) => (
-                <div key={label} className="rounded-2xl border border-white/70 bg-white/60 p-4 shadow-sm">
+                <motion.div
+                  key={label}
+                  className="rounded-2xl border border-white/70 bg-white/60 p-4 shadow-sm hover:shadow-md hover:border-primary/20 transition-all"
+                  whileHover={{ y: -2 }}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.3 + index * 0.1 }}
+                >
                   <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">0{index + 1}</p>
                   <p className="mt-1 font-semibold text-ink">{label}</p>
-                </div>
+                </motion.div>
               ))}
             </div>
           </motion.div>
