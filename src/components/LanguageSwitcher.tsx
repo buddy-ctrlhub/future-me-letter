@@ -16,7 +16,7 @@ export function LanguageSwitcher() {
       if (!supabase) return
       const { data: { user } } = await supabase.auth.getUser()
       if (user) {
-        await supabase.from('profiles').upsert({
+        await (supabase.from('profiles') as any).upsert({
           id: user.id,
           preferred_language: item,
           updated_at: new Date().toISOString()
