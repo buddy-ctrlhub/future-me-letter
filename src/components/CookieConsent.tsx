@@ -3,8 +3,10 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ShieldCheck } from 'lucide-react'
+import { useI18n } from '@/lib/i18n'
 
 export function CookieConsent() {
+  const { t } = useI18n()
   const [show, setShow] = useState(false)
 
   useEffect(() => {
@@ -40,16 +42,15 @@ export function CookieConsent() {
                 <ShieldCheck className="w-4 h-4" style={{ color: '#722F37' }} />
               </div>
               <p className="text-xs leading-relaxed flex-1" style={{ color: '#6B5B4F' }}>
-                Diese Website nutzt ausschließlich technisch notwendige Speicherung (localStorage).
-                Keine Cookies, keine Tracker, kein Analytics.
-                <a href="/privacy" className="underline ml-1 whitespace-nowrap" style={{ color: '#722F37' }}>Mehr</a>
+                {t('cookieText')}
+                <a href="/privacy" className="underline ml-1 whitespace-nowrap" style={{ color: '#722F37' }}>{t('cookieMore')}</a>
               </p>
               <button
                 onClick={accept}
                 className="px-4 py-2 rounded-xl text-xs font-semibold text-white transition-all hover:opacity-90 whitespace-nowrap"
                 style={{ background: 'linear-gradient(135deg, #5A1E24 0%, #7A3340 100%)' }}
               >
-                OK
+                {t('cookieOk')}
               </button>
             </div>
           </div>

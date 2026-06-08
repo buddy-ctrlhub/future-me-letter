@@ -58,7 +58,7 @@ export default function HomePage() {
               {t('navPrivacy')}
             </Link>
             <Link href="/impressum" className="hidden text-sm font-semibold text-ink-light transition hover:text-primary sm:inline">
-              Impressum
+              {t('navImpressum')}
             </Link>
 
             <LanguageSwitcher />
@@ -117,7 +117,7 @@ export default function HomePage() {
                 href="/faq"
                 className="group inline-flex items-center justify-center gap-2 rounded-2xl border border-parchment-dark bg-white/50 px-7 py-4 font-semibold text-ink-light transition-all hover:bg-white hover:text-ink hover:shadow-md"
               >
-                <span>So funktioniert's</span>
+                <span>{t('homeHowItWorks')}</span>
               </Link>
             </div>
 
@@ -213,7 +213,7 @@ export default function HomePage() {
           <div className="flex items-center gap-8 text-sm font-medium text-ink-light">
             <Link href="/faq" className="hover:text-primary transition-colors">{t('navFaq')}</Link>
             <Link href="/privacy" className="hover:text-primary transition-colors">{t('navPrivacy')}</Link>
-            <Link href="/impressum" className="hover:text-primary transition-colors">Impressum</Link>
+            <Link href="/impressum" className="hover:text-primary transition-colors">{t('navImpressum')}</Link>
             <Link href="/dashboard" className="hover:text-primary transition-colors">{t('dashboard')}</Link>
           </div>
           <p className="text-sm text-ink-muted">{t('homeFooter')}</p>
