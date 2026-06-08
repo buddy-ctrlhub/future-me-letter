@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Mic, Square, X, Play, Pause, Trash2, Check } from 'lucide-react'
+import { useI18n } from '@/lib/i18n'
 
 interface VoiceMemoRecorderProps {
   isOpen: boolean
@@ -11,6 +12,7 @@ interface VoiceMemoRecorderProps {
 }
 
 export default function VoiceMemoRecorder({ isOpen, onClose, onSave }: VoiceMemoRecorderProps) {
+  const { t } = useI18n()
   const [isRecording, setIsRecording] = useState(false)
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null)
   const [recordingTime, setRecordingTime] = useState(0)
@@ -52,7 +54,7 @@ export default function VoiceMemoRecorder({ isOpen, onClose, onSave }: VoiceMemo
       }, 1000)
     } catch (err: any) {
       console.error('Error starting recording:', err)
-      setError('Mikrofon-Zugriff verweigert. Bitte prüfe deine Berechtigungen.')
+      setError(t('voiceError'))
     }
   }
 
@@ -132,8 +134,8 @@ export default function VoiceMemoRecorder({ isOpen, onClose, onSave }: VoiceMemo
               <Mic className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h3 className="font-semibold" style={{ color: '#4A3428' }}>Sprachnachricht</h3>
-              <p className="text-xs" style={{ color: '#6B5B4F' }}>Aufnahme für deinen Brief</p>
+              <h3 className="font-semibold" style={{ color: '#4A3428' }}>{t('voiceTitle')}</h3>
+              <p className="text-xs" style={{ color: '#6B5B4F' }}>{t('voiceSubtitle')}</p>
             </div>
           </div>
           <button 
@@ -189,10 +191,10 @@ export default function VoiceMemoRecorder({ isOpen, onClose, onSave }: VoiceMemo
                   className="flex-1 py-3 rounded-xl font-medium text-white transition-all"
                   style={{ background: 'linear-gradient(135deg, #722F37 0%, #8B3A44 100%)' }}
                 >
-                  <span className="flex items-center justify-center gap-2">
-                    <Check className="w-4 h-4" />
-                    Anhängen
-                  </span>
+                    <span className="flex items-center justify-center gap-2">
+                      <Check className="w-4 h-4" />
+                      {t('voiceAttach')}
+                    </span>
                 </button>
                 <button
                   onClick={handleReset}
@@ -231,10 +233,10 @@ export default function VoiceMemoRecorder({ isOpen, onClose, onSave }: VoiceMemo
                 <p className="text-sm" style={{ color: '#6B5B4F' }}>
                   {isRecording ? (
                     <span className="font-medium" style={{ color: '#DC2626' }}>
-                      Aufnahme... {formatTime(recordingTime)}
+                      {t('voiceRecording')} {formatTime(recordingTime)}
                     </span>
                   ) : (
-                    'Tippe um aufzunehmen'
+                    t('voiceTapToRecord')
                   )}
                 </p>
               </div>
@@ -242,7 +244,7 @@ export default function VoiceMemoRecorder({ isOpen, onClose, onSave }: VoiceMemo
               {/* Tips */}
               <div className="rounded-xl p-4" style={{ background: '#F5EDE4' }}>
                 <p className="text-xs" style={{ color: '#6B5B4F' }}>
-                  💡 Nimm eine persönliche Nachricht, ein Lied oder einfach deine Stimme für dein zukünftiges Ich auf.
+                  💡 {t('voiceTip')}
                 </p>
               </div>
             </div>

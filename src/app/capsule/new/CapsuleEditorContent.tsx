@@ -656,12 +656,12 @@ export function CapsuleEditorContent() {
               {/* Visual timeline preset cards */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
                 {[
-                  { label: 'Nächste Woche', days: 7, icon: '☕', desc: 'Bald' },
-                  { label: 'Nächster Monat', days: 30, icon: '🌙', desc: 'Bald' },
-                  { label: '3 Monate', days: 90, icon: '🌱', desc: 'Saison' },
-                  { label: '6 Monate', days: 180, icon: '🌸', desc: 'Halbes Jahr' },
-                  { label: '1 Jahr', days: 365, icon: '🎂', desc: 'Jahrestag' },
-                  { label: '5 Jahre', days: 365 * 5, icon: '🌟', desc: 'Langzeit' },
+                  { label: t('quickWeek'), days: 7, icon: '☕', desc: t('quickWeek') },
+                  { label: t('quickMonth'), days: 30, icon: '🌙', desc: t('quickMonth') },
+                  { label: t('quickThreeMonths'), days: 90, icon: '🌱', desc: t('quickThreeMonths') },
+                  { label: t('quickSixMonths'), days: 180, icon: '🌸', desc: t('quickSixMonths') },
+                  { label: t('quickYear'), days: 365, icon: '🎂', desc: t('quickYear') },
+                  { label: t('quickFiveYears'), days: 365 * 5, icon: '🌟', desc: t('quickFiveYears') },
                 ].map(({ label, days, icon }) => {
                   const future = formatDisplayDate(addDaysToDate(new Date(), days))
                   const isActive = deliveryDate === future
@@ -1087,15 +1087,16 @@ function SparklesIcon({ className }: { className?: string }) {
 }
 
 function AIAssistButton({ content, setContent }: { content: string; setContent: (v: string) => void }) {
+  const { t } = useI18n()
   const [loading, setLoading] = useState<string | null>(null)
   const [showResult, setShowResult] = useState(false)
   const [resultText, setResultText] = useState('')
 
   const actions = [
-    { id: 'spellcheck', label: 'Rechtschreibung', icon: '✓', desc: 'Fehler korrigieren' },
-    { id: 'polish', label: 'Text polieren', icon: '✨', desc: 'Lesbarer machen' },
-    { id: 'expand', label: 'Entfalten', icon: '🌱', desc: 'Gedanken ausbauen' },
-    { id: 'continue', label: 'Weiterschreiben', icon: '✍️', desc: 'Text fortsetzen' },
+    { id: 'spellcheck', label: t('aiSpellcheck'), icon: '✓', desc: t('aiSpellcheckDesc') },
+    { id: 'polish', label: t('aiPolish'), icon: '✨', desc: t('aiPolishDesc') },
+    { id: 'expand', label: t('aiExpand'), icon: '🌱', desc: t('aiExpandDesc') },
+    { id: 'continue', label: t('aiContinue'), icon: '✍️', desc: t('aiContinueDesc') },
   ]
 
   const handleAction = async (action: string) => {
@@ -1153,13 +1154,13 @@ function AIAssistButton({ content, setContent }: { content: string; setContent: 
             animate={{ scale: 1, opacity: 1 }}
             className="w-full max-w-lg rounded-2xl p-6" style={{ background: '#FFFBF7' }}
           >
-            <p className="text-sm font-semibold text-primary mb-3">KI-Vorschlag</p>
+            <p className="text-sm font-semibold text-primary mb-3">{t('aiSuggestion')}</p>
             <div className="p-4 rounded-xl text-sm leading-relaxed whitespace-pre-wrap" style={{ background: '#F5EDE4', color: '#4A3428', maxHeight: '300px', overflow: 'auto' }}>
               {resultText}
             </div>
             <div className="flex gap-2 mt-4">
-              <Button size="sm" onClick={applyResult}>Übernehmen</Button>
-              <Button variant="secondary" size="sm" onClick={() => setShowResult(false)}>Verwerfen</Button>
+              <Button size="sm" onClick={applyResult}>{t('aiApply')}</Button>
+              <Button variant="secondary" size="sm" onClick={() => setShowResult(false)}>{t('aiDiscard')}</Button>
             </div>
           </motion.div>
         </div>
