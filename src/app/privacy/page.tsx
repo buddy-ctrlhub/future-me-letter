@@ -191,7 +191,7 @@ export default function PrivacyPage() {
           <div className="flex items-center gap-6 text-sm font-medium text-[#f5f0e6]/60">
             <Link href="/" className="hover:text-[#f5f0e6] transition-colors">{t('back')}</Link>
             <Link href="/faq" className="hover:text-[#f5f0e6] transition-colors">{t('navFaq')}</Link>
-            <Link href="/impressum" className="hover:text-[#f5f0e6] transition-colors">Impressum</Link>
+            <Link href="/impressum" className="hover:text-[#f5f0e6] transition-colors">{t('privacyFooterImpressum')}</Link>
             <Link href="/dashboard" className="hover:text-[#f5f0e6] transition-colors">{t('dashboard')}</Link>
           </div>
           <p className="text-sm text-[#f5f0e6]/40">{t('homeFooter')}</p>

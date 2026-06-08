@@ -88,10 +88,29 @@ export default function DashboardPage() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { router.push('/auth'); return }
       setUser(user)
+
+      // Fetch profile language if not yet in localStorage
+      if (!localStorage.getItem('mfm-language')) {
+        try {
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('preferred_language')
+            .eq('id', user.id)
+            .single()
+          if (profile?.preferred_language) {
+            localStorage.setItem('mfm-language', profile.preferred_language)
+            window.location.reload()
+          }
+        } catch {
+          // non-critical
+        }
+      }
+
       fetchCapsules(user.id)
     }
     checkUser()
-  }, [supabase, router, fetchCapsules, locale])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const handleLogout = async () => {
     await supabase.auth.signOut()
@@ -145,25 +164,25 @@ export default function DashboardPage() {
       <main className="max-w-6xl mx-auto px-6 py-12">
         {/* Welcome */}
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-12">
-          <h1 className="text-4xl font-bold mb-2" style={{ color: '#4A3428' }}>Willkommen zurück!</h1>
+          <h1 className="text-4xl font-bold mb-2" style={{ color: '#4A3428' }}>{t('dashWillkommen')}</h1>
           <p className="text-lg" style={{ color: '#6B5B4F' }}>
             {capsules.length === 0
-              ? 'Du hast noch keine Zeitkapseln.'
-              : `${pendingCapsules.length} Brief${pendingCapsules.length !== 1 ? 'e' : ''} unterwegs, ${sentCapsules.length} angekommen.`}
+              ? t('dashNoCapsules')
+              : t('dashCountSummary', { pending: pendingCapsules.length, arrived: sentCapsules.length })}
           </p>
         </motion.div>
 
         {/* Stats */}
         <div className="grid grid-cols-1 gap-6 mb-12 md:grid-cols-3">
           {[
-            { label: 'Entwürfe', count: drafts.length, icon: FileText, bg: '#FEF3C7', color: '#D97706', delay: 0.1 },
-            { label: 'Unterwegs', count: pendingCapsules.length, icon: Clock, bg: 'rgba(114, 47, 55, 0.1)', color: '#722F37', delay: 0.2 },
-            { label: 'Angekommen', count: sentCapsules.length, icon: Send, bg: '#BBF7D0', color: '#059669', delay: 0.3 },
+            { labelKey: 'dashBalloonDrafts', count: drafts.length, icon: FileText, bg: '#FEF3C7', color: '#D97706', delay: 0.1 },
+            { labelKey: 'dashBalloonPending', count: pendingCapsules.length, icon: Clock, bg: 'rgba(114, 47, 55, 0.1)', color: '#722F37', delay: 0.2 },
+            { labelKey: 'dashBalloonArrived', count: sentCapsules.length, icon: Send, bg: '#BBF7D0', color: '#059669', delay: 0.3 },
           ].map((stat) => {
             const Icon = stat.icon
             return (
               <motion.div
-                key={stat.label}
+                key={stat.labelKey}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: stat.delay }}
@@ -185,7 +204,7 @@ export default function DashboardPage() {
                     >
                       {stat.count}
                     </motion.p>
-                    <p className="text-sm" style={{ color: '#6B5B4F' }}>{stat.label}</p>
+                    <p className="text-sm" style={{ color: '#6B5B4F' }}>{t(stat.labelKey)}</p>
                   </div>
                 </div>
               </motion.div>
@@ -223,7 +242,7 @@ export default function DashboardPage() {
                 <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-white/20">
                   <Plus className="w-5 h-5 text-white" />
                 </div>
-                <span className="font-semibold text-white text-lg">Neuen Brief schreiben</span>
+                <span className="font-semibold text-white text-lg">{t('dashNewLetter')}</span>
               </div>
             </motion.div>
           </Link>
@@ -231,17 +250,17 @@ export default function DashboardPage() {
 
         {/* Capsules List */}
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
-          <h2 className="text-2xl font-bold mb-6" style={{ color: '#4A3428' }}>Deine Zeitkapseln</h2>
+          <h2 className="text-2xl font-bold mb-6" style={{ color: '#4A3428' }}>{t('dashTitleLetters')}</h2>
 
           {capsules.length === 0 ? (
             <div className="text-center p-12 rounded-2xl border" style={{ background: '#FFFBF7', borderColor: '#EDE4D8' }}>
               <div className="w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6" style={{ background: 'linear-gradient(135deg, rgba(114, 47, 55, 0.12), rgba(212, 165, 116, 0.12))' }}>
                 <Calendar className="w-12 h-12" style={{ color: '#722F37' }} />
               </div>
-              <h3 className="text-2xl font-bold mb-2" style={{ color: '#4A3428', fontFamily: 'Cormorant Garamond, serif' }}>Die Seiten sind noch leer</h3>
-              <p className="mb-2 max-w-md mx-auto" style={{ color: '#6B5B4F' }}>Irgendwann später — du weisst nicht wann, nicht wo, nicht wie du dann drauf bist — sitzt ein anderer du da und liest diese Zeilen.</p>
-              <p className="mb-6 text-sm" style={{ color: '#8B7355', fontStyle: 'italic' }}>Fang heute an. Dein Future Ich wird es dir danken.</p>
-              <Link href="/capsule/new"><Button>Ersten Brief schreiben ✨</Button></Link>
+              <h3 className="text-2xl font-bold mb-2" style={{ color: '#4A3428', fontFamily: 'Cormorant Garamond, serif' }}>{t('dashEmptyTitle')}</h3>
+              <p className="mb-2 max-w-md mx-auto" style={{ color: '#6B5B4F' }}>{t('dashEmptyText')}</p>
+              <p className="mb-6 text-sm" style={{ color: '#8B7355', fontStyle: 'italic' }}>{t('dashEmptyCta')}</p>
+              <Link href="/capsule/new"><Button>{t('dashFirstLetter')}</Button></Link>
             </div>
           ) : (
             <div className="space-y-4">
@@ -263,11 +282,11 @@ export default function DashboardPage() {
                           <div className="flex items-center gap-3 mb-3">
                             <div className="flex items-center gap-2 px-3 py-1.5 rounded-full border" style={{ background: 'rgba(255, 255, 255, 0.8)', borderColor: 'rgba(237, 228, 216, 0.8)' }}>
                               <Lock className="w-3.5 h-3.5" style={{ color: '#722F37' }} />
-                              <span className="text-xs font-medium" style={{ color: '#4A3428' }}>Öffnet {getCountdownText(capsule.delivery_date, locale)}</span>
+                              <span className="text-xs font-medium" style={{ color: '#4A3428' }}>{t('dashCapsuleOpen')}{getCountdownText(capsule.delivery_date, locale)}</span>
                             </div>
                             <span className="text-xs" style={{ color: '#8B7355' }}>{formatDate(capsule.delivery_date, locale)}</span>
                           </div>
-                          <h3 className="text-lg font-semibold mb-1" style={{ color: '#4A3428' }}>{capsule.title || 'Unbenannter Brief'}</h3>
+                          <h3 className="text-lg font-semibold mb-1" style={{ color: '#4A3428' }}>{capsule.title || t('dashUntitled')}</h3>
                           <p className="text-sm line-clamp-2" style={{ color: '#6B5B4F' }}>{capsule.content?.replace(/<[^>]*>/g, '').substring(0, 100)}...</p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
@@ -297,14 +316,14 @@ export default function DashboardPage() {
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex-1">
                           <div className="flex items-center gap-3 mb-2">
-                            <Badge variant="success"><Eye className="w-3 h-3" /> Bereit zum Lesen</Badge>
+                            <Badge variant="success"><Eye className="w-3 h-3" /> {t('dashBadgeReady')}</Badge>
                             <span className="text-xs" style={{ color: '#6B5B4F' }}>{formatDate(capsule.delivery_date, locale)}</span>
                           </div>
-                          <h3 className="text-lg font-semibold mb-1" style={{ color: '#4A3428' }}>{capsule.title || 'Deine Nachricht'}</h3>
+                          <h3 className="text-lg font-semibold mb-1" style={{ color: '#4A3428' }}>{capsule.title || t('dashYourMessage')}</h3>
                           <p className="text-sm line-clamp-2" style={{ color: '#6B5B4F' }}>{capsule.content?.replace(/<[^>]*>/g, '').substring(0, 100)}...</p>
                         </div>
                         <Link href={`/capsule/${capsule.id}`}>
-                          <Button variant="secondary" size="sm"><Eye className="w-4 h-4" /> Lesen</Button>
+                          <Button variant="secondary" size="sm"><Eye className="w-4 h-4" /> {t('dashReadBtn')}</Button>
                         </Link>
                       </div>
                     </div>
@@ -316,9 +335,9 @@ export default function DashboardPage() {
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex-1">
                           <div className="flex items-center gap-3 mb-2">
-                            <Badge variant="warning"><FileText className="w-3 h-3" /> Entwurf</Badge>
+                            <Badge variant="warning"><FileText className="w-3 h-3" /> {t('dashBadgeDraft')}</Badge>
                           </div>
-                          <h3 className="text-lg font-semibold mb-1" style={{ color: '#4A3428' }}>{capsule.title || 'Unbenannter Brief'}</h3>
+                          <h3 className="text-lg font-semibold mb-1" style={{ color: '#4A3428' }}>{capsule.title || t('dashUntitled')}</h3>
                           <p className="text-sm" style={{ color: '#6B5B4F' }}>{formatDate(capsule.created_at, locale)}</p>
                         </div>
                         <div className="flex items-center gap-2">
@@ -336,11 +355,11 @@ export default function DashboardPage() {
                   {/* Delete confirmation */}
                   {deleteConfirm === capsule.id && (
                     <div className="mt-4 p-4 rounded-xl border" style={{ background: '#FEF2F2', borderColor: '#FCA5A5' }}>
-                      <p className="text-sm mb-4" style={{ color: '#991B1B' }}>Möchtest du diese Zeitkapsel wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.</p>
+                      <p className="text-sm mb-4" style={{ color: '#991B1B' }}>{t('dashDeleteConfirm')}</p>
                       <div className="flex gap-2">
-                        <Button variant="secondary" size="sm" onClick={() => setDeleteConfirm(null)}>Abbrechen</Button>
+                        <Button variant="secondary" size="sm" onClick={() => setDeleteConfirm(null)}>{t('dashCancelBtn')}</Button>
                         <Button size="sm" style={{ background: '#DC2626' }} onClick={() => handleDelete(capsule.id)}>
-                          <Trash2 className="w-4 h-4" /> Löschen
+                          <Trash2 className="w-4 h-4" /> {t('dashDeleteBtn')}
                         </Button>
                       </div>
                     </div>

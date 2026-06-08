@@ -101,22 +101,63 @@ export async function sendMagicLinkEmail(email: string, magicLink: string) {
 }
 
 // Capsule Delivered Email
-export async function sendCapsuleDeliveredEmail(email: string, capsuleTitle: string, capsuleId: string, createdAt: string) {
+export async function sendCapsuleDeliveredEmail(email: string, capsuleTitle: string, capsuleId: string, createdAt: string, language: 'de' | 'en' | 'ar' = 'de') {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:8080'
   const capsuleUrl = `${appUrl}/capsule/${capsuleId}`
-  
+
+  const translations = {
+    de: {
+      subject: 'Deine Zeitkapsel ist angekommen ✨',
+      title: 'Dein Brief ist angekommen',
+      quote: '"Aus der Vergangenheit, für die Gegenwart."',
+      greeting: 'Erinnerst du dich noch?',
+      writtenOn: `Am <strong>${createdAt}</strong> hast du dir selbst geschrieben.`,
+      canRead: 'Heute ist der Tag, an dem du ihn wieder lesen darfst.',
+      moment: '"Nimm dir einen Moment Zeit. Atme durch."',
+      button: '📖 Brief lesen',
+      infoBox: `Dein Brief &quot;${capsuleTitle}&quot; wartet auf dich.`,
+      footer: 'Eine Nachricht von Message Future Me.'
+    },
+    en: {
+      subject: 'Your time capsule has arrived ✨',
+      title: 'Your message has arrived',
+      quote: '"From the past, for the present."',
+      greeting: 'Do you still remember?',
+      writtenOn: `On <strong>${createdAt}</strong> you wrote to yourself.`,
+      canRead: 'Today is the day you can read it again.',
+      moment: '"Take a moment. Breathe."',
+      button: '📖 Read message',
+      infoBox: `Your letter &quot;${capsuleTitle}&quot; is waiting for you.`,
+      footer: 'This email was sent by Message Future Me.'
+    },
+    ar: {
+      subject: 'وصلت كبسولتك الزمنية ✨',
+      title: 'وصلت رسالتك',
+      quote: '"من الماضي، من أجل الحاضر."',
+      greeting: 'هل لا تزال تتذكر؟',
+      writtenOn: `في <strong>${createdAt}</strong> كتبت لنفسك.`,
+      canRead: 'اليوم هو اليوم الذي يمكنك فيه قراءتها مرة أخرى.',
+      moment: '"خذ لحظة. تنفس."',
+      button: '📖 اقرأ الرسالة',
+      infoBox: `رسالتك &quot;${capsuleTitle}&quot; تنتظرك.`,
+      footer: 'تم إرسال هذه الرسالة من Message Future Me.'
+    }
+  }
+
+  const t = translations[language]
+
   return sendEmail({
     to: email,
-    subject: 'Ein Brief von deinem früheren Ich ist da',
+    subject: t.subject,
     html: `
 <!DOCTYPE html>
-<html>
+<html lang="${language}" dir="${language === 'ar' ? 'rtl' : 'ltr'}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dein Brief ist angekommen</title>
+  <title>${t.title}</title>
 </head>
-<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: #FDF8F3;">
+<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: #FDF8F3; direction: ${language === 'ar' ? 'rtl' : 'ltr'};">
   
   <div style="max-width: 520px; margin: 60px auto; background: #EDE4D8; border-radius: 24px; box-shadow: 0 20px 60px rgba(114, 47, 55, 0.15); overflow: hidden;">
     
@@ -126,29 +167,29 @@ export async function sendCapsuleDeliveredEmail(email: string, capsuleTitle: str
         <span style="font-size: 40px; line-height: 80px;">📜</span>
       </div>
       <h1 style="margin: 0; color: #FFFFFF; font-family: Georgia, 'Times New Roman', serif; font-size: 28px; font-weight: 700;">
-        Dein Brief ist angekommen
+        ${t.title}
       </h1>
       <p style="margin: 12px 0 0; color: rgba(255,255,255,0.85); font-size: 15px; font-style: italic;">
-        "Aus der Vergangenheit, für die Gegenwart."
+        ${t.quote}
       </p>
     </div>
     
     <!-- Content -->
     <div style="background: #FDF8F3; margin: 0; padding: 48px 40px; text-align: center;">
       <h2 style="margin: 0 0 24px; color: #6B5B4F; font-family: Georgia, 'Times New Roman', serif; font-size: 24px; font-weight: 700;">
-        Erinnerst du dich noch?
+        ${t.greeting}
       </h2>
       
       <p style="margin: 0 0 16px; color: #6B5B4F; font-size: 16px; line-height: 1.6;">
-        Am <strong>${createdAt}</strong> hast du dir selbst geschrieben.
+        ${t.writtenOn}
       </p>
       
       <p style="margin: 0 0 32px; color: #6B5B4F; font-size: 16px; line-height: 1.6;">
-        Heute ist der Tag, an dem du ihn wieder lesen darfst.
+        ${t.canRead}
       </p>
       
       <p style="margin: 0 0 32px; color: #6B5B4F; font-size: 18px; line-height: 1.6; font-style: italic;">
-        "Nimm dir einen Moment Zeit. Atme durch."
+        ${t.moment}
       </p>
       
       <!-- CTA Button -->
@@ -164,13 +205,13 @@ export async function sendCapsuleDeliveredEmail(email: string, capsuleTitle: str
         font-weight: 700;
         box-shadow: 0 8px 24px rgba(114, 47, 55, 0.35);
       ">
-        📖 Brief lesen
+        ${t.button}
       </a>
       
       <!-- Info Box -->
       <div style="background: #EDE4D8; border-radius: 12px; padding: 20px; margin: 32px 0;">
         <p style="margin: 0; color: #6B5B4F; font-size: 14px;">
-          Dein Brief "${capsuleTitle}" wartet auf dich.
+          ${t.infoBox}
         </p>
       </div>
     </div>
@@ -178,7 +219,7 @@ export async function sendCapsuleDeliveredEmail(email: string, capsuleTitle: str
     <!-- Footer -->
     <div style="background: #D4C4B0; padding: 24px 40px; text-align: center;">
       <p style="margin: 0; color: #6B5B4F; font-size: 13px;">
-        Eine Nachricht von Message Future Me.
+        ${t.footer}
       </p>
     </div>
     
