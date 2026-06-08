@@ -12,6 +12,7 @@ export function LanguageSwitcher() {
 
   const handleChange = async (item: Locale) => {
     setLocale(item)
+    if (!supabase) return
     try {
       const { data: { user } } = await supabase.auth.getUser()
       if (user) {
