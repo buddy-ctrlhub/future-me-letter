@@ -92,8 +92,8 @@ export default function DashboardPage() {
       // Fetch profile language if not yet in localStorage
       if (!localStorage.getItem('mfm-language')) {
         try {
-          const { data: profile } = await supabase
-            .from('profiles')
+          const { data: profile } = await (supabase
+            .from('profiles') as any)
             .select('preferred_language')
             .eq('id', user.id)
             .single()
