@@ -4,8 +4,11 @@ import { motion } from 'framer-motion'
 import Link from 'next/link'
 import { ArrowLeft, ShieldCheck, Mail, MapPin, FileText } from 'lucide-react'
 import { BrandLogo } from '@/components/BrandLogo'
+import { useI18n } from '@/lib/i18n'
 
 export default function ImpressumPage() {
+  const { t, dir } = useI18n()
+
   return (
     <div className="min-h-screen overflow-hidden" style={{ background: '#FDF8F3' }}>
       {/* Decorative */}
@@ -22,8 +25,8 @@ export default function ImpressumPage() {
       <header className="sticky top-0 z-50 border-b backdrop-blur-md" style={{ background: 'rgba(255, 251, 247, 0.9)', borderColor: '#EDE4D8' }}>
         <div className="max-w-3xl mx-auto px-6 py-4 flex items-center justify-between">
           <Link href="/" className="inline-flex items-center gap-2 transition-opacity hover:opacity-70" style={{ color: '#6B5B4F' }}>
-            <ArrowLeft className="w-5 h-5" />
-            <span className="text-sm font-medium">Zurück</span>
+            <ArrowLeft className={`w-5 h-5 ${dir === 'rtl' ? 'rtl-flip' : ''}`} />
+            <span className="text-sm font-medium">{t('back')}</span>
           </Link>
           <BrandLogo size="sm" />
         </div>
@@ -41,12 +44,11 @@ export default function ImpressumPage() {
               <FileText className="w-10 h-10 text-white" />
             </div>
             <h1 className="text-5xl font-bold" style={{ color: '#4A3428', fontFamily: 'Cormorant Garamond, serif' }}>
-              Der Ort, an dem die Verantwortung wohnt
+              {t('impressumTitle')}
             </h1>
             <div className="mx-auto mt-4 h-px w-16 rounded-full" style={{ background: 'linear-gradient(90deg, #D4A574, transparent)' }} />
             <p className="mt-4 text-lg" style={{ color: '#6B5B4F' }}>
-              Was im Verborgenen bleibt, ist nicht verantwortungslos.
-              Hier steht, wer hinter diesen Zeilen steht.
+              {t('impressumHero')}
             </p>
           </div>
 
@@ -58,14 +60,14 @@ export default function ImpressumPage() {
                 <MapPin className="w-6 h-6 text-white" />
               </div>
               <div>
-                <h2 className="text-xl font-bold" style={{ color: '#4A3428', fontFamily: 'Cormorant Garamond, serif' }}>Das Siegel der Herkunft</h2>
+                <h2 className="text-xl font-bold" style={{ color: '#4A3428', fontFamily: 'Cormorant Garamond, serif' }}>{t('impressumOrigin')}</h2>
                 <p className="mt-2 leading-relaxed" style={{ color: '#6B5B4F' }}>
-                  Message Future Me wird betrieben von:
+                  {t('impressumOperated')}
                 </p>
                 <div className="mt-3 p-4 rounded-xl" style={{ background: '#F6F1E8' }}>
-<p className="font-semibold" style={{ color: '#4A3428' }}>Alaa Alali</p>
-          <p style={{ color: '#6B5B4F' }}>Anschrift auf Anfrage</p>
-          <p style={{ color: '#6B5B4F' }}>Deutschland</p>
+                  <p className="font-semibold" style={{ color: '#4A3428' }}>Alaa Alali</p>
+                  <p style={{ color: '#6B5B4F' }}>{t('impressumAddress')}</p>
+                  <p style={{ color: '#6B5B4F' }}>{t('impressumCountry')}</p>
                 </div>
               </div>
             </div>
@@ -75,9 +77,9 @@ export default function ImpressumPage() {
                 <Mail className="w-6 h-6 text-white" />
               </div>
               <div>
-                <h2 className="text-xl font-bold" style={{ color: '#4A3428', fontFamily: 'Cormorant Garamond, serif' }}>Der Draht zur Welt</h2>
+                <h2 className="text-xl font-bold" style={{ color: '#4A3428', fontFamily: 'Cormorant Garamond, serif' }}>{t('impressumContact')}</h2>
                 <p className="mt-2 leading-relaxed" style={{ color: '#6B5B4F' }}>
-                  Wenn die digitalen Wellen dich zu uns führen mögen:
+                  {t('impressumContactText')}
                 </p>
                 <a href="mailto:hello@messagefuture.me" className="inline-block mt-2 font-semibold underline decoration-1 underline-offset-4 transition-colors hover:opacity-70" style={{ color: '#722F37' }}>
                   hello@messagefuture.me
@@ -90,10 +92,9 @@ export default function ImpressumPage() {
                 <ShieldCheck className="w-6 h-6 text-white" />
               </div>
               <div>
-                <h2 className="text-xl font-bold" style={{ color: '#4A3428', fontFamily: 'Cormorant Garamond, serif' }}>Das Credo</h2>
+                <h2 className="text-xl font-bold" style={{ color: '#4A3428', fontFamily: 'Cormorant Garamond, serif' }}>{t('impressumCredo')}</h2>
                 <p className="mt-2 leading-relaxed" style={{ color: '#6B5B4F' }}>
-                  Was du uns anvertraust, bewahren wir. Was du löschst, ist fort.
-                  Wir sammeln keine Daten, die wir nicht brauchen, und wir geben nichts weiter, was uns nicht gehört.
+                  {t('impressumCredoText')}
                 </p>
               </div>
             </div>
@@ -102,24 +103,24 @@ export default function ImpressumPage() {
 
           {/* Rechtlicher Hinweis */}
           <div className="rounded-[28px] p-8 sm:p-10" style={{ background: '#F6F1E8', border: '1px solid #EDE4D8' }}>
-            <h3 className="text-lg font-bold mb-4" style={{ color: '#4A3428', fontFamily: 'Cormorant Garamond, serif' }}>Der feine, aber wichtige Druck</h3>
+            <h3 className="text-lg font-bold mb-4" style={{ color: '#4A3428', fontFamily: 'Cormorant Garamond, serif' }}>{t('impressumLegalTitle')}</h3>
             <div className="space-y-3 text-sm leading-relaxed" style={{ color: '#6B5B4F' }}>
               <p>
-                <strong>Angaben gemäß § 5 TMG</strong><br />
-                Verantwortlich für den Inhalt dieser Seite:<br />
+                <strong>{t('impressumTmg')}</strong><br />
+                {t('impressumResponsible')}<br />
                 Alaa Alali
               </p>
               <p>
-                <strong>Kontakt:</strong><br />
+                <strong>{t('impressumContactLabel')}:</strong><br />
                 E-Mail: hello@messagefuture.me
               </p>
               <p>
-                <strong>Haftungshinweis:</strong><br />
-                Trotz sorgfältiger inhaltlicher Kontrolle übernehmen wir keine Haftung für die Inhalte externer Links. Für den Inhalt der verlinkten Seiten sind ausschließlich deren Betreiber verantwortlich.
+                <strong>{t('impressumLiability')}:</strong><br />
+                {t('impressumLiabilityText')}
               </p>
               <p>
-                <strong>Urheberrecht:</strong><br />
-                Die durch die Seitenbetreiber erstellten Inhalte und Werke auf diesen Seiten unterliegen dem deutschen Urheberrecht. Beiträge Dritter sind als solche gekennzeichnet.
+                <strong>{t('impressumCopyright')}:</strong><br />
+                {t('impressumCopyrightText')}
               </p>
             </div>
           </div>
@@ -128,7 +129,7 @@ export default function ImpressumPage() {
       </main>
 
       <footer className="border-t px-6 py-12 text-center" style={{ borderColor: '#EDE4D8', background: '#EDE4D8' }}>
-        <p className="text-sm" style={{ color: '#6B5B4F' }}>Von Alaa. Für dich. Und dein späteres Ich.</p>
+        <p className="text-sm" style={{ color: '#6B5B4F' }}>{t('homeFooter')}</p>
       </footer>
     </div>
   )
