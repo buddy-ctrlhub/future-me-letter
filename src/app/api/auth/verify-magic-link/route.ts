@@ -3,16 +3,17 @@ import { createClient } from '@supabase/supabase-js'
 
 const supabaseUrl = 'https://mspdbqsrzgncrmbtzjse.supabase.co'
 const supabaseAnonKey = 'sb_publishable_cNzBmL1jQwbUNSODEkunYw_PHswSatR'
-
 const ONE_HOUR_MS = 3600000
 
-function verifyAndDecodeToken(token: string): { email: string } | null {
+function verifyToken(token: string): { email: string } | null {
   try {
-    const decoded = JSON.parse(Buffer.from(token, 'base64url').toString())
-    const elapsed = Date.now() - parseInt(decoded.ts, 36)
-    if (elapsed > ONE_HOUR_MS) return null
-    if (!decoded.email?.includes('@')) return null
-    return { email: decoded.email }
+    const parts = token.split('.')
+    if (parts.length !== 3) return null
+    const ts = parseInt(parts[0], 36)
+    const email = Buffer.from(parts[2], 'base64url').toString()
+    if (Date.now() - ts > ONE_HOUR_MS) return null
+    if (!email.includes('@')) return null
+    return { email }
   } catch {
     return null
   }
@@ -25,65 +26,52 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Token fehlt' }, { status: 400 })
     }
 
-    const payload = verifyAndDecodeToken(token)
+    const payload = verifyToken(token)
     if (!payload) {
       return NextResponse.json({ error: 'Ungültiger oder abgelaufener Link' }, { status: 401 })
     }
 
     const { email } = payload
     const supabase = createClient(supabaseUrl, supabaseAnonKey)
+    const tempPw = 'mfm_' + crypto.randomUUID().replace(/-/g, '').substring(0, 16)
 
-    // Generate a random password for this login session
-    const tempPassword = 'tmp_' + crypto.randomUUID().replace(/-/g, '').substring(0, 16)
-
-    // Try to sign in (user might already exist)
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email,
-      password: tempPassword,
+    // 1) Try sign in — works if user exists with password
+    const { data: si, error: siErr } = await supabase.auth.signInWithPassword({
+      email, password: tempPw,
     })
+    if (si?.session) {
+      return NextResponse.json({ success: true })
+    }
 
-    if (signInError?.message?.includes('Invalid login credentials')) {
-      // User doesn't exist yet - sign up with temp password
-      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-        email,
-        password: tempPassword,
+    // 2) Sign up — creates user with auto-confirm
+    const { data: su, error: suErr } = await supabase.auth.signUp({
+      email, password: tempPw,
+    })
+    if (su?.session) {
+      return NextResponse.json({ success: true })
+    }
+    if (suErr && !suErr.message?.includes('already')) {
+      return NextResponse.json({ error: suErr.message }, { status: 500 })
+    }
+
+    // 3) If signUp said user exists but signIn failed, update password and retry
+    const { error: upErr } = await supabase.auth.updateUser({ password: tempPw })
+    if (!upErr) {
+      const { data: si2 } = await supabase.auth.signInWithPassword({
+        email, password: tempPw,
       })
-
-      if (signUpError) {
-        return NextResponse.json({ error: signUpError.message }, { status: 500 })
-      }
-
-      // If signup didn't auto-create a session (email confirmation needed),
-      // try signing in anyway
-      if (!signUpData?.session) {
-        const { error: retrySignIn } = await supabase.auth.signInWithPassword({
-          email,
-          password: tempPassword,
-        })
-        if (retrySignIn) {
-          return NextResponse.json({ error: 'Anmeldung fehlgeschlagen' }, { status: 500 })
-        }
-      }
-    } else if (signInError) {
-      // Some other error - update password and try again
-      const { error: updateError } = await supabase.auth.updateUser({
-        password: tempPassword,
-      })
-      
-      if (!updateError) {
-        const { error: finalSignIn } = await supabase.auth.signInWithPassword({
-          email,
-          password: tempPassword,
-        })
-        if (finalSignIn) {
-          return NextResponse.json({ error: 'Anmeldung fehlgeschlagen' }, { status: 500 })
-        }
-      } else {
-        return NextResponse.json({ error: signInError.message }, { status: 500 })
+      if (si2?.session) {
+        return NextResponse.json({ success: true })
       }
     }
 
-    return NextResponse.json({ success: true, redirect: '/dashboard' })
+    // 4) Last resort — try magic link flow directly (works if user was invited)
+    const { error: otpErr } = await supabase.auth.signInWithOtp({ email })
+    if (!otpErr) {
+      return NextResponse.json({ success: true, checkEmail: true })
+    }
+
+    return NextResponse.json({ error: 'Anmeldung fehlgeschlagen' }, { status: 500 })
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
