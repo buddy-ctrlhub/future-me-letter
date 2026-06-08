@@ -17,13 +17,13 @@ export async function GET(request: NextRequest) {
     if (capsuleId) {
       const { data } = await supabase
         .from('capsules')
-        .select('*, profiles!inner(email)')
+        .select('*, profiles!inner(email, preferred_language)')
         .eq('id', capsuleId)
       capsules = data || []
     } else {
       const { data } = await supabase
         .from('capsules')
-        .select('*, profiles!inner(email)')
+        .select('*, profiles!inner(email, preferred_language)')
         .eq('status', 'scheduled')
         .lte('delivery_date', new Date().toISOString())
       capsules = data || []
@@ -41,12 +41,15 @@ export async function GET(request: NextRequest) {
           continue
         }
 
+        const language = capsule.profiles?.preferred_language === 'ar' ? 'ar' : capsule.profiles?.preferred_language === 'en' ? 'en' : 'de'
+
         // Send email
         const emailResult = await sendCapsuleDeliveredEmail(
           email,
           capsule.title || 'Deine Nachricht',
           capsule.id,
-          new Date(capsule.created_at).toLocaleDateString('de-DE')
+          new Date(capsule.created_at).toLocaleDateString(language === 'ar' ? 'ar-SA' : language === 'en' ? 'en-US' : 'de-DE'),
+          language
         )
 
         if (!emailResult.success) {
