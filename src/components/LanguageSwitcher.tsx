@@ -8,12 +8,12 @@ const order: Locale[] = ['de', 'ar', 'en']
 
 export function LanguageSwitcher() {
   const { locale, setLocale, locales } = useI18n()
-  const supabase = createClient()
 
   const handleChange = async (item: Locale) => {
     setLocale(item)
-    if (!supabase) return
     try {
+      const supabase = createClient()
+      if (!supabase) return
       const { data: { user } } = await supabase.auth.getUser()
       if (user) {
         await supabase.from('profiles').upsert({
