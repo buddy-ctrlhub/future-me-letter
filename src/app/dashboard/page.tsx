@@ -116,7 +116,7 @@ export default function DashboardPage() {
     <div className="min-h-screen flex items-center justify-center" style={{ background: '#FDF8F3' }}>
       <div className="flex flex-col items-center gap-4">
         <div className="w-12 h-12 border-4 rounded-full animate-spin" style={{ borderColor: '#F5EDE4', borderTopColor: '#722F37' }} />
-        <p style={{ color: '#6B5B4F' }}>Laden...</p>
+        <p style={{ color: '#6B5B4F' }}>{t('dashLoading')}</p>
       </div>
     </div>
   )
