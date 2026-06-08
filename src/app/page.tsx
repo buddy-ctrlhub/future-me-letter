@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import Link from 'next/link'
 import { ArrowRight, Clock, Lock, Mail, ShieldCheck, Feather } from 'lucide-react'
 import { BrandLogo } from '@/components/BrandLogo'
+import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { useI18n } from '@/lib/i18n'
 
 export default function HomePage() {
@@ -59,6 +60,8 @@ export default function HomePage() {
             <Link href="/impressum" className="hidden text-sm font-semibold text-ink-light transition hover:text-primary sm:inline">
               Impressum
             </Link>
+
+            <LanguageSwitcher />
 
             <Link
               href="/auth"

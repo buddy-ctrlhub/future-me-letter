@@ -4,7 +4,6 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { ArrowLeft, ChevronDown, Feather } from 'lucide-react'
-import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 
 const faqs = [
   { question: 'Wie funktioniert das?', answer: 'Du schreibst einen Brief an dein zukünftiges Ich, wählst ein Datum in der Zukunft und wir liefern dir diesen Brief per Email an genau diesem Tag. So einfach ist das!' },
@@ -78,8 +77,7 @@ export default function FAQPage() {
             <Link href="/impressum" className="hover:text-primary transition-colors">Impressum</Link>
             <Link href="/dashboard" className="hover:text-primary transition-colors">Dashboard</Link>
           </div>
-          <LanguageSwitcher />
-        </div>
+          </div>
       </footer>
     </div>
   )
