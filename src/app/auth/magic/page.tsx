@@ -37,9 +37,11 @@ function MagicLinkHandler() {
           })
           if (error) throw error
 
-          const storageKey = 'sb-mspdbqsrzgncrmbtzjse-auth-token'
-          if (data.session && !localStorage.getItem(storageKey)) {
-            localStorage.setItem(storageKey, JSON.stringify(data.session))
+          if (data.session) {
+            localStorage.setItem('sb-mspdbqsrzgncrmbtzjse-auth-token', JSON.stringify({
+              currentSession: data.session,
+              expiresAt: data.session.expires_at,
+            }))
           }
 
           // Wait a tick for browser storage to persist before dashboard reads it.
