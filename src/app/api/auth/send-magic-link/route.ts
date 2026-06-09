@@ -5,9 +5,8 @@ const resend = new Resend(process.env.RESEND_API_KEY || 're_LM1HL4Qd_LxsjpCHtw2C
 
 function generateToken(email: string): string {
   const ts = Date.now().toString(36)
-  const pwHash = Array.from(new TextEncoder().encode('mfm_pw_' + email)).map(b => b.toString(16).padStart(2,'0')).join('').substring(0, 12)
-  const raw = `${ts}.${pwHash}.${Buffer.from(email).toString('base64url')}`
-  return raw
+  const raw = JSON.stringify({ e: email, t: ts })
+  return btoa(raw).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_')
 }
 
 export async function POST(request: NextRequest) {
