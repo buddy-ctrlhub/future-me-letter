@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { CheckCircle2, XCircle } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
 
 function MagicLinkHandler() {
   const router = useRouter()
@@ -27,8 +28,16 @@ function MagicLinkHandler() {
       body: JSON.stringify({ token }),
     })
       .then(r => r.json())
-      .then(data => {
-        if (data.success) {
+      .then(async (data) => {
+        if (data.success && data.access_token) {
+          // Apply the session to the browser
+          const supabase = createClient()
+          if (supabase) {
+            await supabase.auth.setSession({
+              access_token: data.access_token,
+              refresh_token: data.refresh_token,
+            })
+          }
           setStatus('success')
           setTimeout(() => router.push('/dashboard'), 1500)
         } else {

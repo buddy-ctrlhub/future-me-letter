@@ -35,12 +35,16 @@ export async function POST(request: NextRequest) {
     const supabase = createClient(supabaseUrl, supabaseAnonKey)
     const tempPw = 'mfm_' + crypto.randomUUID().replace(/-/g, '').substring(0, 16)
 
-    // 1) Try sign in — works if user exists with password
+    // 1) Try sign in — works if user exists
     const { data: si, error: siErr } = await supabase.auth.signInWithPassword({
       email, password: tempPw,
     })
     if (si?.session) {
-      return NextResponse.json({ success: true })
+      return NextResponse.json({ 
+        success: true, 
+        access_token: si.session.access_token,
+        refresh_token: si.session.refresh_token
+      })
     }
 
     // 2) Sign up — creates user with auto-confirm
@@ -48,31 +52,31 @@ export async function POST(request: NextRequest) {
       email, password: tempPw,
     })
     if (su?.session) {
-      return NextResponse.json({ success: true })
-    }
-    if (suErr && !suErr.message?.includes('already')) {
-      return NextResponse.json({ error: suErr.message }, { status: 500 })
+      return NextResponse.json({ 
+        success: true,
+        access_token: su.session.access_token,
+        refresh_token: su.session.refresh_token
+      })
     }
 
-    // 3) If signUp said user exists but signIn failed, update password and retry
+    // 3) Update password + retry
     const { error: upErr } = await supabase.auth.updateUser({ password: tempPw })
     if (!upErr) {
       const { data: si2 } = await supabase.auth.signInWithPassword({
         email, password: tempPw,
       })
       if (si2?.session) {
-        return NextResponse.json({ success: true })
+        return NextResponse.json({ 
+          success: true,
+          access_token: si2.session.access_token,
+          refresh_token: si2.session.refresh_token
+        })
       }
-    }
-
-    // 4) Last resort — try magic link flow directly (works if user was invited)
-    const { error: otpErr } = await supabase.auth.signInWithOtp({ email })
-    if (!otpErr) {
-      return NextResponse.json({ success: true, checkEmail: true })
     }
 
     return NextResponse.json({ error: 'Anmeldung fehlgeschlagen' }, { status: 500 })
   } catch (error: any) {
+    console.error('Verify error:', error)
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 }
