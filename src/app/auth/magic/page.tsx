@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { CheckCircle2, XCircle } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
+import { createBrowserClient } from '@supabase/ssr'
 
 function MagicLinkHandler() {
   const router = useRouter()
@@ -30,16 +30,18 @@ function MagicLinkHandler() {
       .then(r => r.json())
       .then(async (data) => {
         if (data.success && data.access_token) {
-          // Apply the session to the browser
-          const supabase = createClient()
-          if (supabase) {
-            await supabase.auth.setSession({
-              access_token: data.access_token,
-              refresh_token: data.refresh_token,
-            })
-          }
+          const supabase = createBrowserClient(
+            'https://mspdbqsrzgncrmbtzjse.supabase.co',
+            'sb_publishable_cNzBmL1jQwbUNSODEkunYw_PHswSatR'
+          )
+          await supabase.auth.setSession({
+            access_token: data.access_token,
+            refresh_token: data.refresh_token,
+          })
+          // Wait a tick for cookies to persist
+          await new Promise(r => setTimeout(r, 300))
           setStatus('success')
-          setTimeout(() => router.push('/dashboard'), 1500)
+          setTimeout(() => { window.location.href = '/dashboard' }, 1000)
         } else {
           setStatus('error')
           setErrorMsg(data.error || 'Link ungültig oder abgelaufen.')
