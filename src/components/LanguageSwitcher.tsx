@@ -1,30 +1,19 @@
 'use client'
 
 import { Languages } from 'lucide-react'
-import { useI18n, Locale } from '@/lib/i18n'
-import { createClient } from '@/lib/supabase/client'
+import { Locale } from '@/lib/i18n'
 
+const STORAGE_KEY = 'mfm-language'
 const order: Locale[] = ['de', 'ar', 'en']
 
 export function LanguageSwitcher() {
-  const { locale, setLocale, locales } = useI18n()
+  const current = (typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY) || 'de' : 'de') as Locale
 
-  const handleChange = async (item: Locale) => {
-    setLocale(item)
-    try {
-      const supabase = createClient()
-      if (!supabase) return
-      const { data: { user } } = await supabase.auth.getUser()
-      if (user) {
-        await (supabase.from('profiles') as any).upsert({
-          id: user.id,
-          preferred_language: item,
-          updated_at: new Date().toISOString()
-        })
-      }
-    } catch {
-      // silently fail — language still works locally
-    }
+  const handleChange = (item: Locale) => {
+    localStorage.setItem(STORAGE_KEY, item)
+    document.documentElement.lang = item
+    document.documentElement.dir = item === 'ar' ? 'rtl' : 'ltr'
+    window.location.reload()
   }
 
   return (
@@ -39,12 +28,12 @@ export function LanguageSwitcher() {
             type="button"
             onClick={() => handleChange(item)}
             className={`h-7 rounded-lg px-2 text-[11px] font-bold tracking-wider transition sm:h-8 sm:rounded-lg sm:px-2.5 sm:text-xs ${
-              locale === item ? 'bg-primary text-white shadow-sm' : 'text-ink-light hover:bg-parchment'
+              current === item ? 'bg-primary text-white shadow-sm' : 'text-ink-light hover:bg-parchment'
             }`}
-            aria-label={locales[item].label}
-            title={locales[item].label}
+            aria-label={item === 'de' ? 'Deutsch' : item === 'en' ? 'English' : 'العربية'}
+            title={item === 'de' ? 'Deutsch' : item === 'en' ? 'English' : 'العربية'}
           >
-            {locales[item].short}
+            {item.toUpperCase()}
           </button>
         ))}
       </div>
