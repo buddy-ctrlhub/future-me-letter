@@ -1,10 +1,40 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { createServerClient } from '@supabase/ssr'
 import { deriveMagicPassword, parseMagicToken } from '@/lib/auth/magic-link'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://mspdbqsrzgncrmbtzjse.supabase.co'
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_cNzBmL1jQwbUNSODEkunYw_PHswSatR'
+
+async function respondWithSession(request: NextRequest, session: any) {
+  const response = NextResponse.json({
+    success: true,
+    access_token: session.access_token,
+    refresh_token: session.refresh_token,
+    session,
+  })
+
+  const serverSupabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll()
+      },
+      setAll(cookiesToSet) {
+        cookiesToSet.forEach(({ name, value, options }) => {
+          response.cookies.set(name, value, options)
+        })
+      },
+    },
+  })
+
+  await serverSupabase.auth.setSession({
+    access_token: session.access_token,
+    refresh_token: session.refresh_token,
+  })
+
+  return response
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -36,12 +66,7 @@ export async function POST(request: NextRequest) {
       })
 
       if (!error && data.session) {
-        return NextResponse.json({
-          success: true,
-          access_token: data.session.access_token,
-          refresh_token: data.session.refresh_token,
-          session: data.session,
-        })
+        return respondWithSession(request, data.session)
       }
     }
 
@@ -52,12 +77,7 @@ export async function POST(request: NextRequest) {
       email, password: tempPw,
     })
     if (si?.session) {
-      return NextResponse.json({ 
-        success: true, 
-        access_token: si.session.access_token,
-        refresh_token: si.session.refresh_token,
-        session: si.session,
-      })
+      return respondWithSession(request, si.session)
     }
 
     // 2) Sign up — creates user with auto-confirm
@@ -65,12 +85,7 @@ export async function POST(request: NextRequest) {
       email, password: tempPw,
     })
     if (su?.session) {
-      return NextResponse.json({ 
-        success: true,
-        access_token: su.session.access_token,
-        refresh_token: su.session.refresh_token,
-        session: su.session,
-      })
+      return respondWithSession(request, su.session)
     }
 
     // 3) Update password + retry
@@ -80,12 +95,7 @@ export async function POST(request: NextRequest) {
         email, password: tempPw,
       })
       if (si2?.session) {
-        return NextResponse.json({ 
-          success: true,
-          access_token: si2.session.access_token,
-          refresh_token: si2.session.refresh_token,
-          session: si2.session,
-        })
+        return respondWithSession(request, si2.session)
       }
     }
 

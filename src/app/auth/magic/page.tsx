@@ -31,23 +31,19 @@ function MagicLinkHandler() {
       .then(async (data) => {
         if (data.success && data.access_token) {
           const supabase = createClient()
-          const { error } = await supabase.auth.setSession({
+          await supabase.auth.setSession({
             access_token: data.access_token,
             refresh_token: data.refresh_token,
           })
-          if (error) throw error
 
           if (data.session) {
-            localStorage.setItem('sb-mspdbqsrzgncrmbtzjse-auth-token', JSON.stringify({
-              currentSession: data.session,
-              expiresAt: data.session.expires_at,
-            }))
+            localStorage.setItem('sb-mspdbqsrzgncrmbtzjse-auth-token', JSON.stringify(data.session))
           }
 
-          // Wait a tick for browser storage to persist before dashboard reads it.
+          // Wait a tick for cookies/storage to persist before dashboard reads it.
           await new Promise(r => setTimeout(r, 300))
           setStatus('success')
-          setTimeout(() => { window.location.href = '/dashboard' }, 1000)
+          setTimeout(() => { window.location.replace('/dashboard') }, 500)
         } else {
           setStatus('error')
           setErrorMsg(data.error || 'Link ungültig oder abgelaufen.')
