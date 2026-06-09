@@ -44,5 +44,7 @@ assert.match(deriveMagicPassword(email), /\d/, 'derived password needs a digit')
 
 const magicPage = readFileSync(magicPagePath, 'utf8')
 assert.match(magicPage, /@\/lib\/supabase\/client/, 'magic page must use the app browser client so sessions persist for dashboard')
+assert.match(magicPage, /sb-mspdbqsrzgncrmbtzjse-auth-token/, 'magic page must persist the session under Supabase storage key')
+assert.match(magicPage, /localStorage\.setItem/, 'magic page must have a browser storage fallback')
 
 console.log('magic link token checks passed')
