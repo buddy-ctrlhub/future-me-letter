@@ -34,7 +34,7 @@ export async function middleware(request: NextRequest) {
     request.nextUrl.searchParams.get('test') === '1'
   )
 
-  const protectedRoutes = ['/dashboard', '/capsule/new', '/capsule/']
+  const protectedRoutes = ['/dashboard']
   const isProtected = protectedRoutes.some(route => pathname.startsWith(route))
 
   if (isProtected && !user && !isTestMode) {
