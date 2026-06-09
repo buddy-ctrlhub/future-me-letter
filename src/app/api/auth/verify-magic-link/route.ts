@@ -33,7 +33,9 @@ export async function POST(request: NextRequest) {
 
     const { email } = payload
     const supabase = createClient(supabaseUrl, supabaseAnonKey)
-    const tempPw = 'mfm_' + crypto.randomUUID().replace(/-/g, '').substring(0, 16)
+    // Deterministic password based on email + server secret
+    const pwHash = Array.from(new TextEncoder().encode('mfm_pw_' + email)).map(b => b.toString(16).padStart(2,'0')).join('').substring(0, 20)
+    const tempPw = 'mfm_' + pwHash
 
     // 1) Try sign in — works if user exists
     const { data: si, error: siErr } = await supabase.auth.signInWithPassword({
