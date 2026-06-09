@@ -40,6 +40,7 @@ export async function POST(request: NextRequest) {
           success: true,
           access_token: data.session.access_token,
           refresh_token: data.session.refresh_token,
+          session: data.session,
         })
       }
     }
@@ -54,7 +55,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ 
         success: true, 
         access_token: si.session.access_token,
-        refresh_token: si.session.refresh_token
+        refresh_token: si.session.refresh_token,
+        session: si.session,
       })
     }
 
@@ -66,7 +68,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ 
         success: true,
         access_token: su.session.access_token,
-        refresh_token: su.session.refresh_token
+        refresh_token: su.session.refresh_token,
+        session: su.session,
       })
     }
 
@@ -80,7 +83,8 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ 
           success: true,
           access_token: si2.session.access_token,
-          refresh_token: si2.session.refresh_token
+          refresh_token: si2.session.refresh_token,
+          session: si2.session,
         })
       }
     }
