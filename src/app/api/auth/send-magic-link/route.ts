@@ -1,13 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Resend } from 'resend'
+import { generateMagicToken } from '@/lib/auth/magic-link'
 
 const resend = new Resend(process.env.RESEND_API_KEY || '***REMOVED***')
-
-function generateToken(email: string): string {
-  const ts = Date.now().toString(36)
-  const raw = JSON.stringify({ e: email, t: ts })
-  return btoa(raw).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_')
-}
 
 export async function POST(request: NextRequest) {
   try {
@@ -16,7 +11,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid email' }, { status: 400 })
     }
 
-    const token = generateToken(email)
+    const token = generateMagicToken(email)
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.messagefutureme.xyz'
     const magicLink = `${appUrl}/auth/magic?token=${encodeURIComponent(token)}`
 
