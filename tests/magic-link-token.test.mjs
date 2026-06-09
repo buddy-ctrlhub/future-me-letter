@@ -6,8 +6,10 @@ import ts from 'typescript'
 
 const root = process.cwd()
 const helperPath = join(root, 'src/lib/auth/magic-link.ts')
+const magicPagePath = join(root, 'src/app/auth/magic/page.tsx')
 
 assert.equal(existsSync(helperPath), true, 'magic link helper must exist')
+assert.equal(existsSync(magicPagePath), true, 'magic link page must exist')
 
 const source = readFileSync(helperPath, 'utf8')
 const compiled = ts.transpileModule(source, {
@@ -39,5 +41,8 @@ assert.equal(JSON.stringify(parseMagicToken(legacyToken, now + 1000)), JSON.stri
 assert.equal(parseMagicToken(currentToken, now + 3600001), null, 'expired token must be rejected')
 assert.match(deriveMagicPassword(email), /[A-Z].*[a-z]|[a-z].*[A-Z]/, 'derived password needs mixed case')
 assert.match(deriveMagicPassword(email), /\d/, 'derived password needs a digit')
+
+const magicPage = readFileSync(magicPagePath, 'utf8')
+assert.match(magicPage, /@\/lib\/supabase\/client/, 'magic page must use the app browser client so sessions persist for dashboard')
 
 console.log('magic link token checks passed')
