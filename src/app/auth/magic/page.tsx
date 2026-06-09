@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { CheckCircle2, XCircle } from 'lucide-react'
-import { createBrowserClient } from '@supabase/ssr'
+import { createClient } from '@/lib/supabase/client'
 
 function MagicLinkHandler() {
   const router = useRouter()
@@ -30,15 +30,14 @@ function MagicLinkHandler() {
       .then(r => r.json())
       .then(async (data) => {
         if (data.success && data.access_token) {
-          const supabase = createBrowserClient(
-            'https://mspdbqsrzgncrmbtzjse.supabase.co',
-            'sb_publishable_cNzBmL1jQwbUNSODEkunYw_PHswSatR'
-          )
-          await supabase.auth.setSession({
+          const supabase = createClient()
+          const { error } = await supabase.auth.setSession({
             access_token: data.access_token,
             refresh_token: data.refresh_token,
           })
-          // Wait a tick for cookies to persist
+          if (error) throw error
+
+          // Wait a tick for browser storage to persist before dashboard reads it.
           await new Promise(r => setTimeout(r, 300))
           setStatus('success')
           setTimeout(() => { window.location.href = '/dashboard' }, 1000)
