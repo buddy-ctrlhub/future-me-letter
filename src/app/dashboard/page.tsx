@@ -85,8 +85,14 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const checkUser = async () => {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) { router.push('/auth'); return }
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.user) {
+        setLoading(false)
+        router.push('/auth')
+        return
+      }
+
+      const user = session.user
       setUser(user)
 
       // Fetch profile language if not yet in localStorage
