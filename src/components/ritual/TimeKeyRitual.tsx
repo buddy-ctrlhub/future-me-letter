@@ -59,6 +59,17 @@ export function TimeKeyRitual({
   const startPullRef = useRef(pullProgress)
   const startScratchRef = useRef(waxScratchProgress)
   const activePointerRef = useRef<number | null>(null)
+  const closeProgressRef = useRef(closeProgress)
+  const insertProgressRef = useRef(insertProgress)
+  const pullProgressRef = useRef(pullProgress)
+  const waxScratchRef = useRef(waxScratchProgress)
+  const phaseRef = useRef(phase)
+  // Keep refs in sync
+  closeProgressRef.current = closeProgress
+  insertProgressRef.current = insertProgress
+  pullProgressRef.current = pullProgress
+  waxScratchRef.current = waxScratchProgress
+  phaseRef.current = phase
 
   const sealDate = useMemo(() => formatSealDate(deliveryDate, locale), [deliveryDate, locale])
   const flapAngle = -142 + closeProgress * 142
@@ -226,7 +237,7 @@ export function TimeKeyRitual({
     if (busy || completed || mode !== 'unlock' || phase !== 'breakWax') return
 
     if (movedRef.current < 10) {
-      updateWaxScratch(waxScratchProgress + 0.36)
+      updateWaxScratch(waxScratchRef.current + 0.36)
     }
   }
 
@@ -243,9 +254,11 @@ export function TimeKeyRitual({
       return
     }
 
+    const currentPhase = phaseRef.current
+
     if (mode === 'unlock') {
-      if (phase === 'open') {
-        const next = closeProgress < 0.74 ? 0 : 1
+      if (currentPhase === 'open') {
+        const next = closeProgressRef.current < 0.74 ? 0 : 1
         setCloseProgress(next)
         if (next === 0) {
           triggerHaptic('light')
@@ -253,8 +266,8 @@ export function TimeKeyRitual({
         }
       }
 
-      if (phase === 'pull') {
-        const next = pullProgress > 0.28 ? 1 : 0
+      if (currentPhase === 'pull') {
+        const next = pullProgressRef.current > 0.28 ? 1 : 0
         setPullProgress(next)
         if (next === 1) {
           playLockClickSound()
@@ -264,8 +277,8 @@ export function TimeKeyRitual({
       return
     }
 
-    if (phase === 'insert') {
-      const next = insertProgress > 0.35 ? 1 : 0
+    if (currentPhase === 'insert') {
+      const next = insertProgressRef.current > 0.35 ? 1 : 0
       setInsertProgress(next)
       if (next === 1) {
         triggerHaptic('light')
@@ -274,8 +287,8 @@ export function TimeKeyRitual({
       return
     }
 
-    if (phase === 'close') {
-      const next = closeProgress > 0.35 ? 1 : 0
+    if (currentPhase === 'close') {
+      const next = closeProgressRef.current > 0.35 ? 1 : 0
       setCloseProgress(next)
       if (next === 1) {
         triggerHaptic('medium')
