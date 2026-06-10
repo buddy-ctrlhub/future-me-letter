@@ -24,6 +24,20 @@ export default function VoiceMemoRecorder({ isOpen, onClose, onSave }: VoiceMemo
   const timerRef = useRef<NodeJS.Timeout | null>(null)
   const chunksRef = useRef<Blob[]>([])
 
+  const [permState, setPermState] = useState<'unknown' | 'granted' | 'denied' | 'prompt'>('unknown')
+
+  useEffect(() => {
+    if (!navigator.permissions?.query) return
+    navigator.permissions.query({ name: 'microphone' as PermissionName })
+      .then((status) => {
+        setPermState(status.state as 'granted' | 'denied' | 'prompt')
+        status.addEventListener('change', () => {
+          setPermState(status.state as 'granted' | 'denied' | 'prompt')
+        })
+      })
+      .catch(() => setPermState('prompt'))
+  }, [])
+
   const startRecording = async () => {
     setError('')
     
@@ -54,7 +68,12 @@ export default function VoiceMemoRecorder({ isOpen, onClose, onSave }: VoiceMemo
       }, 1000)
     } catch (err: any) {
       console.error('Error starting recording:', err)
-      setError(t('voiceError'))
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        setPermState('denied')
+        setError(t('voiceError'))
+      } else {
+        setError(t('voiceError'))
+      }
     }
   }
 
