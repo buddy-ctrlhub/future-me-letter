@@ -379,7 +379,7 @@ export function TimeKeyRitual({
                   transform: `translateY(${paperTranslate}%) scale(${paperScale})`,
                   backgroundImage: 'linear-gradient(90deg, rgba(94,72,43,.08) 1px, transparent 1px), linear-gradient(#f8f0df, #eee0c4)',
                   backgroundSize: '28px 28px, auto',
-                  opacity: mode === 'seal' ? 1 - insertProgress * 0.85 : Math.max(0.15, pullProgress),
+                  opacity: mode === 'seal' ? 1 - Math.pow(insertProgress, 1.5) * 0.92 : Math.pow(pullProgress, 0.7),
                 }}
               >
                 <p className="mb-4 truncate font-serif text-lg text-[#3a2b1f] sm:text-xl">{t('ritualLetterGreeting')}</p>
