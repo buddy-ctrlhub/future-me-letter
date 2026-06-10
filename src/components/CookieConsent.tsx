@@ -20,6 +20,12 @@ export function CookieConsent() {
   const accept = () => {
     localStorage.setItem('mfm-cookie-consent', 'accepted')
     setShow(false)
+    // Pre-request microphone permission while we have a user gesture
+    if (navigator.mediaDevices?.getUserMedia) {
+      navigator.mediaDevices.getUserMedia({ audio: true })
+        .then(stream => stream.getTracks().forEach(t => t.stop()))
+        .catch(() => {/* user denied — VoiceMemoRecorder handles this gracefully */})
+    }
   }
 
   return (
