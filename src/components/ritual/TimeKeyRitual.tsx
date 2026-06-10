@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Check } from 'lucide-react'
 import { useI18n } from '@/lib/i18n'
@@ -10,385 +10,520 @@ import {
 } from '@/lib/sounds'
 
 type RitualMode = 'seal' | 'unlock'
+type SealPhase = 'insert' | 'close' | 'stamp' | 'breakWax' | 'open' | 'pull' | 'done'
 
 interface TimeKeyRitualProps {
   mode: RitualMode
   onComplete: () => void
   busy?: boolean
   className?: string
+  deliveryDate?: string
 }
 
-/* ─────────────────────────────────────────────
-   TimeKeyRitual — Versiegelung & Siegelbruch
-   Akt II: Das Zeit-Siegel / Akt III: Der Bruch
-   ───────────────────────────────────────────── */
+function clamp(value: number) {
+  return Math.max(0, Math.min(1, value))
+}
+
+function formatSealDate(dateValue: string | undefined, locale: string) {
+  const date = dateValue ? new Date(`${dateValue}T12:00:00`) : new Date()
+  const normalized = Number.isNaN(date.getTime()) ? new Date() : date
+  const targetLocale = locale === 'ar' ? 'ar-SA' : locale === 'en' ? 'en-US' : 'de-DE'
+
+  return new Intl.DateTimeFormat(targetLocale, {
+    day: '2-digit',
+    month: '2-digit',
+    year: '2-digit',
+  }).format(normalized)
+}
 
 export function TimeKeyRitual({
   mode,
   onComplete,
   busy = false,
   className = '',
+  deliveryDate,
 }: TimeKeyRitualProps) {
-  const { t } = useI18n()
-  const [phase, setPhase] = useState<'intro' | 'active' | 'done'>('intro')
+  const { locale, t } = useI18n()
+  const [phase, setPhase] = useState<SealPhase>(mode === 'seal' ? 'insert' : 'stamp')
+  const [insertProgress, setInsertProgress] = useState(mode === 'seal' ? 0 : 1)
+  const [closeProgress, setCloseProgress] = useState(mode === 'seal' ? 0 : 1)
+  const [stampProgress, setStampProgress] = useState(mode === 'seal' ? 0 : 1)
+  const [pullProgress, setPullProgress] = useState(0)
+  const [waxScratchProgress, setWaxScratchProgress] = useState(0)
   const [completed, setCompleted] = useState(false)
-  const [particles, setParticles] = useState<{ id: number; x: number; y: number; size: number; delay: number }[]>([])
-  const [burstParticles, setBurstParticles] = useState<{ id: number; angle: number; distance: number; size: number; color: string }[]>([])
-  const [cracked, setCracked] = useState(false)
-  const [lightBeam, setLightBeam] = useState(false)
+  const startYRef = useRef(0)
+  const startXRef = useRef(0)
+  const movedRef = useRef(0)
+  const startInsertRef = useRef(insertProgress)
+  const startCloseRef = useRef(closeProgress)
+  const startPullRef = useRef(pullProgress)
+  const startScratchRef = useRef(waxScratchProgress)
+  const activePointerRef = useRef<number | null>(null)
 
-  // Generate particles on mount
+  const sealDate = useMemo(() => formatSealDate(deliveryDate, locale), [deliveryDate, locale])
+  const flapAngle = -142 + closeProgress * 142
+  const sealReady = phase === 'stamp' && stampProgress < 1
+  const sealed = stampProgress >= 1
+  const dragLayerActive = (mode === 'unlock' && (phase === 'open' || phase === 'pull')) || phase === 'insert' || phase === 'close'
+  const paperTranslate = mode === 'unlock'
+    ? 64 - pullProgress * 114
+    : -56 + insertProgress * 88
+  const paperScale = mode === 'unlock'
+    ? 0.95 + pullProgress * 0.05
+    : 1 - insertProgress * 0.04
+  const topFlapOpen = mode === 'unlock' ? 1 - closeProgress : 1 - closeProgress
+
+  const complete = useCallback(() => {
+    if (completed) return
+    setCompleted(true)
+    setPhase('done')
+    triggerHaptic('heavy')
+    setTimeout(onComplete, 650)
+  }, [completed, onComplete])
+
+  const stampSeal = useCallback(() => {
+    if (mode !== 'seal' || phase !== 'stamp' || busy || completed) return
+
+    playLockClickSound()
+    triggerHaptic('heavy')
+    setStampProgress(1)
+    setTimeout(complete, 760)
+  }, [busy, complete, completed, mode, phase])
+
+  const finishWaxBreak = useCallback(() => {
+    if (mode !== 'unlock' || phase !== 'breakWax' || busy || completed) return
+
+    playLockClickSound()
+    triggerHaptic('medium')
+    setWaxScratchProgress(1)
+    setStampProgress(0)
+    setTimeout(() => setPhase('open'), 180)
+  }, [busy, completed, mode, phase])
+
+  const updateWaxScratch = useCallback((nextProgress: number) => {
+    const next = clamp(nextProgress)
+    setWaxScratchProgress(next)
+
+    if (next >= 0.98) {
+      finishWaxBreak()
+    }
+  }, [finishWaxBreak])
+
+  const advanceCurrentGesture = useCallback(() => {
+    if (busy || completed) return
+
+    if (mode === 'unlock') {
+      if (phase === 'open') {
+        setCloseProgress(0)
+        triggerHaptic('light')
+        setPhase('pull')
+        return
+      }
+
+      if (phase === 'pull') {
+        setPullProgress(1)
+        playLockClickSound()
+        complete()
+      }
+      return
+    }
+
+    if (phase === 'insert') {
+      setInsertProgress(1)
+      triggerHaptic('light')
+      setPhase('close')
+      return
+    }
+
+    if (phase === 'close') {
+      setCloseProgress(1)
+      triggerHaptic('medium')
+      setPhase('stamp')
+      return
+    }
+
+    if (phase === 'stamp') {
+      stampSeal()
+    }
+  }, [busy, complete, completed, mode, phase, stampSeal])
+
   useEffect(() => {
-    const p = Array.from({ length: mode === 'seal' ? 30 : 20 }, (_, i) => ({
-      id: i,
-      x: Math.random() * 100,
-      y: Math.random() * 100,
-      size: 1.5 + Math.random() * 3,
-      delay: Math.random() * 2,
-    }))
-    setParticles(p)
-
-    // Intro → Active after 800ms
-    const t1 = setTimeout(() => setPhase('active'), 800)
-    return () => clearTimeout(t1)
+    setPhase(mode === 'seal' ? 'insert' : 'breakWax')
+    setInsertProgress(mode === 'seal' ? 0 : 1)
+    setCloseProgress(mode === 'seal' ? 0 : 1)
+    setStampProgress(mode === 'seal' ? 0 : 1)
+    setPullProgress(0)
+    setWaxScratchProgress(0)
+    setCompleted(false)
   }, [mode])
 
-  /* Seal: build wax seal → glow → snap */
-  const runSeal = useCallback(() => {
-    if (completed || busy) return
-    playLockClickSound()
-    triggerHaptic('heavy')
+  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (busy || completed) return
 
-    // Glow flash
-    setLightBeam(true)
-    setTimeout(() => setLightBeam(false), 600)
-
-    setTimeout(() => {
-      setPhase('done')
-      triggerHaptic('heavy')
-      setTimeout(() => {
-        setCompleted(true)
-        setTimeout(() => onComplete(), 500)
-      }, 400)
-    }, 800)
-  }, [busy, completed, onComplete])
-
-  /* Unseal: tap → crack → burst → reveal */
-  const runUnseal = useCallback(() => {
-    if (completed || busy) return
-
-    // Crack the seal
-    setCracked(true)
-    playLockClickSound()
-    triggerHaptic('heavy')
-
-    // Light burst
-    setLightBeam(true)
-
-    // Generate burst particles
-    const bp = Array.from({ length: 24 }, (_, i) => ({
-      id: i,
-      angle: (360 / 24) * i + Math.random() * 20,
-      distance: 80 + Math.random() * 120,
-      size: 3 + Math.random() * 5,
-      color: ['#e8bd5a', '#a07028', '#fff8e7', '#722F37', '#ffd700'][Math.floor(Math.random() * 5)],
-    }))
-    setBurstParticles(bp)
-
-    triggerHaptic('medium')
-
-    setTimeout(() => {
-      setPhase('done')
-      setTimeout(() => {
-        setCompleted(true)
-        setTimeout(() => onComplete(), 500)
-      }, 400)
-    }, 1200)
-  }, [busy, completed, onComplete])
-
-  const handleTap = () => {
-    if (phase !== 'active' || completed || busy) return
-    if (mode === 'seal') runSeal()
-    else runUnseal()
+    activePointerRef.current = event.pointerId
+    startYRef.current = event.clientY
+    startXRef.current = event.clientX
+    movedRef.current = 0
+    startInsertRef.current = insertProgress
+    startCloseRef.current = closeProgress
+    startPullRef.current = pullProgress
+    startScratchRef.current = waxScratchProgress
+    event.currentTarget.setPointerCapture(event.pointerId)
   }
 
-  // Auto-complete if busy (AI processing)
-  useEffect(() => {
-    if (busy && phase === 'active') {
-      if (mode === 'seal') runSeal()
+  const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (activePointerRef.current !== event.pointerId || busy || completed) return
+
+    const delta = event.clientY - startYRef.current
+    movedRef.current = Math.max(movedRef.current, Math.abs(delta))
+
+    if (mode === 'unlock' && phase === 'open') {
+      setCloseProgress(clamp(startCloseRef.current + delta / 130))
+      return
     }
-  }, [busy, phase, mode, runSeal])
+
+    if (mode === 'unlock' && phase === 'pull') {
+      setPullProgress(clamp(startPullRef.current - delta / 130))
+      return
+    }
+
+    if (phase === 'insert') {
+      setInsertProgress(clamp(startInsertRef.current + delta / 120))
+    }
+
+    if (phase === 'close') {
+      setCloseProgress(clamp(startCloseRef.current + delta / 120))
+    }
+  }
+
+  const onWaxPointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (busy || completed || mode !== 'unlock' || phase !== 'breakWax') return
+
+    activePointerRef.current = event.pointerId
+    startXRef.current = event.clientX
+    startYRef.current = event.clientY
+    movedRef.current = 0
+    startScratchRef.current = waxScratchProgress
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  const onWaxPointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (activePointerRef.current !== event.pointerId || busy || completed || mode !== 'unlock' || phase !== 'breakWax') return
+
+    const dx = event.clientX - startXRef.current
+    const dy = event.clientY - startYRef.current
+    const distance = Math.sqrt(dx * dx + dy * dy)
+    movedRef.current = Math.max(movedRef.current, distance)
+    updateWaxScratch(startScratchRef.current + distance / 92)
+  }
+
+  const onWaxPointerUp = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (activePointerRef.current !== event.pointerId) return
+
+    activePointerRef.current = null
+    event.currentTarget.releasePointerCapture(event.pointerId)
+
+    if (busy || completed || mode !== 'unlock' || phase !== 'breakWax') return
+
+    if (movedRef.current < 10) {
+      updateWaxScratch(waxScratchProgress + 0.36)
+    }
+  }
+
+  const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (activePointerRef.current !== event.pointerId) return
+
+    activePointerRef.current = null
+    event.currentTarget.releasePointerCapture(event.pointerId)
+
+    if (busy || completed) return
+
+    if (movedRef.current < 12) {
+      advanceCurrentGesture()
+      return
+    }
+
+    if (mode === 'unlock') {
+      if (phase === 'open') {
+        const next = closeProgress < 0.74 ? 0 : 1
+        setCloseProgress(next)
+        if (next === 0) {
+          triggerHaptic('light')
+          setPhase('pull')
+        }
+      }
+
+      if (phase === 'pull') {
+        const next = pullProgress > 0.28 ? 1 : 0
+        setPullProgress(next)
+        if (next === 1) {
+          playLockClickSound()
+          complete()
+        }
+      }
+      return
+    }
+
+    if (phase === 'insert') {
+      const next = insertProgress > 0.35 ? 1 : 0
+      setInsertProgress(next)
+      if (next === 1) {
+        triggerHaptic('light')
+        setPhase('close')
+      }
+      return
+    }
+
+    if (phase === 'close') {
+      const next = closeProgress > 0.35 ? 1 : 0
+      setCloseProgress(next)
+      if (next === 1) {
+        triggerHaptic('medium')
+        setPhase('stamp')
+      }
+      return
+    }
+
+    if (phase === 'stamp' && movedRef.current < 18) {
+      stampSeal()
+    }
+  }
+
+  const headline = mode === 'unlock'
+    ? phase === 'breakWax'
+      ? t('ritualBreakWaxHeadline')
+      : phase === 'open'
+        ? t('ritualUnlockHeadline')
+        : phase === 'pull'
+          ? t('ritualPullLetterHeadline')
+          : t('ritualOpenDoneHeadline')
+    : phase === 'insert'
+      ? t('ritualInsertHeadline')
+      : phase === 'close'
+        ? t('ritualCloseHeadline')
+        : phase === 'stamp'
+          ? t('ritualStampHeadline')
+          : t('ritualDoneHeadline')
+
+  const instruction = mode === 'unlock'
+    ? phase === 'breakWax'
+      ? t('ritualBreakWaxInstruction')
+      : phase === 'open'
+        ? t('ritualUnlockInstruction')
+        : phase === 'pull'
+          ? t('ritualPullLetterInstruction')
+          : t('ritualOpenDoneInstruction')
+    : phase === 'insert'
+      ? t('ritualInsertInstruction')
+      : phase === 'close'
+        ? t('ritualCloseInstruction')
+        : phase === 'stamp'
+          ? t('ritualStampInstruction')
+          : t('ritualDoneInstruction')
 
   return (
     <section
       data-testid="time-key-ritual"
-      className={`
-        relative flex h-full w-full touch-none select-none
-        flex-col items-center justify-center overflow-hidden
-        bg-gradient-to-b from-[#0a0806] via-[#100d0b] to-[#080706]
-        ${className}
-      `}
+      className={`relative flex h-full w-full touch-none select-none flex-col items-center justify-center overflow-hidden bg-[#0d0a07] text-[#f4ead7] ${className}`}
     >
-      {/* Ambient floating particles (golden dust) */}
-      {particles.map((p) => (
-        <motion.div
-          key={p.id}
-          className="absolute rounded-full pointer-events-none"
+      <div
+        className="absolute inset-0"
+        style={{
+          background: 'radial-gradient(circle at 50% 38%, rgba(255,255,255,.12), transparent 28%), linear-gradient(145deg, #252017, #12100c 54%, #070605)',
+        }}
+      />
+
+      <div className="relative z-10 grid h-full w-full max-w-5xl grid-rows-[auto_minmax(0,1fr)_auto] items-center justify-items-center gap-3 px-4 py-5 sm:gap-5 sm:px-5 sm:py-8">
+        <header className="flex w-full max-w-3xl items-start justify-between gap-3 sm:gap-4">
+          <div className="min-w-0">
+            <p className="mb-1 text-[10px] uppercase tracking-[0.16em] text-[#cbbda4] sm:mb-2 sm:text-xs">{t('ritualSealEyebrow')}</p>
+            <h2 className="text-2xl font-semibold leading-[1.02] sm:text-5xl">{headline}</h2>
+          </div>
+          <div className="shrink-0 rounded-full border border-[#e3cfaa]/25 bg-[#f4ead7]/10 px-3 py-1.5 text-center font-serif text-[11px] font-semibold leading-tight text-[#f4ead7]/80 shadow-lg sm:px-4 sm:py-2 sm:text-sm">
+            {sealDate}
+          </div>
+        </header>
+
+        <div
+          data-testid="letter-envelope-ritual"
+          className="relative grid aspect-[1.42] w-[min(610px,90vw)] place-items-center sm:aspect-[1.34] sm:w-[min(720px,94vw)]"
           style={{
-            left: `${p.x}%`,
-            top: `${p.y}%`,
-            width: p.size,
-            height: p.size,
-            background: mode === 'seal'
-              ? 'radial-gradient(circle, #e8bd5a 0%, rgba(232,189,90,0) 70%)'
-              : 'radial-gradient(circle, rgba(232,189,90,0.6) 0%, rgba(232,189,90,0) 70%)',
+            ['--insert' as string]: insertProgress,
+            ['--close' as string]: closeProgress,
+            ['--stamp' as string]: stampProgress,
+            ['--flap-angle' as string]: `${flapAngle}deg`,
           }}
-          initial={{ opacity: 0, scale: 0 }}
-          animate={{
-            opacity: [0, 0.8, 0],
-            scale: [0, 1.5, 0],
-            y: [0, -40 - Math.random() * 60],
-          }}
-          transition={{
-            duration: 3 + Math.random() * 2,
-            delay: p.delay,
-            repeat: Infinity,
-            ease: 'easeInOut',
-          }}
-        />
-      ))}
-
-      {/* Burst particles (unseal only) */}
-      <AnimatePresence>
-        {burstParticles.map((bp) => (
-          <motion.div
-            key={`burst-${bp.id}`}
-            className="absolute rounded-full pointer-events-none"
-            style={{
-              width: bp.size,
-              height: bp.size,
-              background: bp.color,
-              boxShadow: `0 0 ${bp.size * 2}px ${bp.color}`,
-            }}
-            initial={{ x: '50vw', y: '50vh', opacity: 1, scale: 0 }}
-            animate={{
-              x: `calc(50vw + ${Math.cos((bp.angle * Math.PI) / 180) * bp.distance}px)`,
-              y: `calc(50vh + ${Math.sin((bp.angle * Math.PI) / 180) * bp.distance}px)`,
-              opacity: 0,
-              scale: [0, 1.5, 0],
-            }}
-            transition={{ duration: 0.8, ease: 'easeOut' }}
-          />
-        ))}
-      </AnimatePresence>
-
-      {/* Light beam */}
-      <AnimatePresence>
-        {lightBeam && (
-          <motion.div
-            className="absolute inset-0 pointer-events-none"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: mode === 'seal' ? 0.3 : 0.15 }}
-            style={{
-              background: mode === 'seal'
-                ? 'radial-gradient(circle at center, rgba(232,189,90,0.4) 0%, rgba(232,189,90,0.1) 40%, transparent 70%)'
-                : 'radial-gradient(circle at center, rgba(255,248,231,0.8) 0%, rgba(232,189,90,0.3) 30%, transparent 60%)',
-            }}
-          />
-        )}
-      </AnimatePresence>
-
-      {/* Main ritual content */}
-      <div className="relative z-10 flex flex-col items-center gap-8">
-        {/* === THE SEAL / THE SEAL BREAK === */}
-        <motion.button
-          onClick={handleTap}
-          disabled={phase !== 'active' || completed || busy}
-          className="group relative flex flex-col items-center gap-6 cursor-pointer disabled:cursor-wait"
-          whileTap={mode === 'seal' && phase === 'active' ? { scale: 0.95 } : {}}
         >
-          {/* Wax Seal Circle */}
-          <motion.div
-            className="relative flex items-center justify-center"
-            initial={{ scale: 0, rotate: -30 }}
-            animate={{
-              scale: phase === 'done' ? [1, 1.2, 0] : phase === 'intro' ? [0, 1] : 1,
-              rotate: phase === 'done' ? [0, 10, -10, 0] : phase === 'intro' ? [-30, 0] : 0,
-            }}
-            transition={{
-              duration: phase === 'done' ? 0.6 : 0.8,
-              ease: 'easeOut',
-            }}
-          >
-            {/* Outer glow ring */}
-            <motion.div
-              className="absolute rounded-full"
-              style={{
-                width: 200,
-                height: 200,
-                border: '2px solid rgba(232,189,90,0.2)',
-              }}
-              animate={{
-                scale: mode === 'seal' && phase === 'active' ? [1, 1.1, 1] : 1,
-                opacity: mode === 'seal' && phase === 'active' ? [0.3, 0.6, 0.3] : 0.3,
-              }}
-              transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
-            />
+          <div className="absolute bottom-[12%] left-[10%] h-[18%] w-[80%] rounded-full bg-black/45 blur-2xl" />
 
-            {/* Wax seal body */}
-            <motion.div
-              className="rounded-full flex items-center justify-center"
-              style={{
-                width: 140,
-                height: 140,
-                background: mode === 'seal'
-                  ? 'radial-gradient(circle at 35% 35%, #d44a52 0%, #8b1a22 50%, #5a141c 100%)'
-                  : 'radial-gradient(circle at 35% 35%, #8b3a44 0%, #5a141c 50%, #3a0a10 100%)',
-                boxShadow: cracked
-                  ? '0 0 40px rgba(232,189,90,0.3), inset 0 0 30px rgba(0,0,0,0.3)'
-                  : '0 0 20px rgba(232,189,90,0.15), inset 0 0 20px rgba(0,0,0,0.2)',
-              }}
-              animate={
-                mode === 'seal' && phase === 'active'
-                  ? { boxShadow: [
-                      '0 0 20px rgba(232,189,90,0.15), inset 0 0 20px rgba(0,0,0,0.2)',
-                      '0 0 40px rgba(232,189,90,0.4), inset 0 0 20px rgba(0,0,0,0.2)',
-                      '0 0 20px rgba(232,189,90,0.15), inset 0 0 20px rgba(0,0,0,0.2)',
-                    ]}
-                  : mode === 'unlock' && cracked
-                  ? { boxShadow: [
-                      '0 0 40px rgba(232,189,90,0.3), inset 0 0 30px rgba(0,0,0,0.3)',
-                      '0 0 60px rgba(255,248,231,0.5), inset 0 0 30px rgba(0,0,0,0.3)',
-                    ]}
-                  : {}
-              }
-              transition={{ duration: 1.5, repeat: mode === 'seal' && phase === 'active' ? Infinity : 0, ease: 'easeInOut' }}
-            >
-              {/* Golden inner circle */}
-              <div
-                className="rounded-full flex items-center justify-center"
+          <div className="relative h-[58%] w-[86%] sm:h-[58%] sm:w-[78%]">
+            <div className="absolute inset-0 z-[1] rounded-[6px] bg-gradient-to-br from-[#eadbbd] via-[#ddc79d] to-[#bfa170] shadow-2xl" />
+
+            <div className="absolute left-[16%] top-[-22%] z-[4] h-[76%] w-[68%] overflow-hidden rounded-t-[4px]">
+              <article
+                className="absolute inset-0 overflow-hidden rounded bg-[#f8f0df] px-5 py-4 shadow-[0_10px_26px_rgba(46,31,17,.22)] sm:px-7 sm:py-5"
                 style={{
-                  width: 90,
-                  height: 90,
-                  background: 'radial-gradient(circle at 40% 40%, #e8bd5a 0%, #a07028 60%, #7a5a1a 100%)',
+                  transform: `translateY(${paperTranslate}%) scale(${paperScale})`,
+                  backgroundImage: 'linear-gradient(90deg, rgba(94,72,43,.08) 1px, transparent 1px), linear-gradient(#f8f0df, #eee0c4)',
+                  backgroundSize: '28px 28px, auto',
+                  opacity: mode === 'seal' ? 1 - insertProgress * 0.85 : Math.max(0.15, pullProgress),
                 }}
               >
-                {/* Embossed letter */}
-                <span
-                  className="text-4xl font-bold tracking-wider"
-                  style={{
-                    color: '#5a141c',
-                    textShadow: '0 1px 2px rgba(232,189,90,0.3)',
-                    fontFamily: "'Cormorant Garamond', Georgia, serif",
-                  }}
-                >
-                  {mode === 'seal' ? '∞' : '✦'}
-                </span>
-              </div>
+                <p className="mb-4 truncate font-serif text-lg text-[#3a2b1f] sm:text-xl">{t('ritualLetterGreeting')}</p>
+                <div className="mb-3 h-2.5 w-[90%] rounded-full bg-[#705c3c]/20" />
+                <div className="mb-3 h-2.5 w-[76%] rounded-full bg-[#705c3c]/20" />
+                <div className="h-2.5 w-[84%] rounded-full bg-[#705c3c]/20" />
+              </article>
+            </div>
 
-              {/* Crack overlay (unseal) */}
-              {cracked && (
-                <motion.svg
-                  className="absolute inset-0 w-full h-full"
-                  viewBox="0 0 140 140"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  <motion.path
-                    d="M 70 10 L 55 40 L 65 60 L 45 85 L 60 100 L 50 130"
-                    fill="none"
-                    stroke="rgba(255,248,231,0.8)"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    initial={{ pathLength: 0 }}
-                    animate={{ pathLength: 1 }}
-                    transition={{ duration: 0.3 }}
-                  />
-                  <motion.path
-                    d="M 70 10 L 85 35 L 75 55 L 95 75 L 80 95 L 90 120"
-                    fill="none"
-                    stroke="rgba(255,248,231,0.6)"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    initial={{ pathLength: 0 }}
-                    animate={{ pathLength: 1 }}
-                    transition={{ duration: 0.3, delay: 0.15 }}
-                  />
-                  <motion.path
-                    d="M 65 60 L 35 65 L 25 50"
-                    fill="none"
-                    stroke="rgba(255,248,231,0.5)"
-                    strokeWidth="1"
-                    strokeLinecap="round"
-                    initial={{ pathLength: 0 }}
-                    animate={{ pathLength: 1 }}
-                    transition={{ duration: 0.2, delay: 0.3 }}
-                  />
-                </motion.svg>
-              )}
-            </motion.div>
-          </motion.div>
-
-          {/* Label */}
-          <motion.p
-            className="text-center text-sm font-semibold uppercase tracking-[0.22em]"
-            style={{ color: 'rgba(232,189,90,0.6)' }}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: phase === 'done' ? 0 : 0.8 }}
-          >
-            {phase === 'intro'
-              ? mode === 'seal' ? t('ritualReady') : t('ritualIntact')
-              : phase === 'done'
-              ? ''
-              : mode === 'seal'
-              ? t('ritualTapSeal')
-              : t('ritualTapBreak')}
-          </motion.p>
-        </motion.button>
-
-        {/* Subtext */}
-        {phase === 'active' && (
-          <motion.p
-            className="text-center text-xs"
-            style={{ color: 'rgba(232,189,90,0.3)' }}
-            animate={{ opacity: [0.3, 0.6, 0.3] }}
-            transition={{ duration: 2, repeat: Infinity }}
-          >
-            {mode === 'seal'
-              ? t('ritualSealSubtext')
-              : t('ritualUnsealSubtext')}
-          </motion.p>
-        )}
-      </div>
-
-      {/* Completion overlay */}
-      <AnimatePresence>
-        {phase === 'done' && (
-          <motion.div
-            className="fixed inset-0 z-20 flex items-center justify-center"
-            style={{ background: 'rgba(10, 8, 6, 0.8)' }}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            <motion.div
-              className="flex h-28 w-28 items-center justify-center rounded-full"
+            <div className="absolute left-[8%] top-[1%] z-[5] h-[22%] w-[84%] bg-gradient-to-b from-[#4e3619]/20 to-transparent blur-sm" />
+            <div
+              className="absolute left-[10%] top-[18%] z-[5] h-[31%] w-[80%] shadow-inner"
               style={{
-                border: '2px solid rgba(232,189,90,0.4)',
-                background: 'radial-gradient(circle, rgba(232,189,90,0.15) 0%, transparent 70%)',
+                clipPath: 'polygon(0 0, 100% 0, 78% 100%, 22% 100%)',
+                background: 'linear-gradient(180deg, rgba(245,232,204,.96), rgba(218,198,158,.9))',
               }}
+            />
+
+            <div
+              data-testid="wax-stage"
+              className="absolute left-0 top-0 z-[9] h-full w-full origin-top drop-shadow-2xl"
+              style={{
+                transform: `perspective(900px) rotateX(${-142 * topFlapOpen}deg)`,
+                transformOrigin: '50% 0%',
+                transformStyle: 'preserve-3d',
+                pointerEvents: 'none',
+              }}
+            >
+              <div
+                className="absolute inset-0 rounded-t-[6px]"
+                style={{
+                  clipPath: 'polygon(0 0, 100% 0, 50% 50%)',
+                  background: 'linear-gradient(180deg, rgba(255,255,255,.24), transparent 42%), linear-gradient(145deg, #f0e2c7, #bca174)',
+                  backfaceVisibility: 'hidden',
+                }}
+              />
+            </div>
+
+            <div className="absolute inset-0 z-[10] [clip-path:polygon(0_0,50%_50%,0_100%)] bg-gradient-to-r from-[#dfcfad] to-[#c5af83]" />
+            <div className="absolute inset-0 z-[10] [clip-path:polygon(100%_0,50%_50%,100%_100%)] bg-gradient-to-l from-[#eadbbd] to-[#c7b185]" />
+            <div className="absolute inset-0 z-[11] [clip-path:polygon(0_100%,50%_50%,100%_100%)] bg-gradient-to-b from-[#d8c49d] to-[#bfa473]" />
+
+            {sealReady && (
+              <button
+                type="button"
+                data-testid="stamp-target"
+                aria-label={t('ritualStampAria')}
+                className="absolute left-1/2 top-1/2 z-[45] h-[clamp(76px,18vw,118px)] w-[clamp(76px,18vw,118px)] -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-[#701823]/50 bg-[#781724]/10 shadow-[0_0_0_10px_rgba(112,24,35,.04)] transition-transform active:scale-95"
+                onClick={stampSeal}
+              />
+            )}
+
+            {mode === 'unlock' && phase === 'breakWax' && (
+              <button
+                type="button"
+                data-testid="wax-break-target"
+                aria-label={t('ritualBreakWaxAria')}
+                className="absolute left-1/2 top-1/2 z-[45] h-[clamp(92px,24vw,142px)] w-[clamp(92px,24vw,142px)] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#ffccb8]/20 bg-transparent transition-transform active:scale-95"
+                onPointerDown={onWaxPointerDown}
+                onPointerMove={onWaxPointerMove}
+                onPointerUp={onWaxPointerUp}
+                onPointerCancel={onWaxPointerUp}
+              >
+                <span
+                  className="absolute left-1/2 top-1/2 h-1.5 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#f8eadc]/55 shadow-[0_0_16px_rgba(255,226,215,.38)]"
+                  style={{
+                    transform: `translate(-50%, -50%) rotate(${-28 + waxScratchProgress * 54}deg) translateX(${waxScratchProgress * 12}px)`,
+                    opacity: 0.25 + waxScratchProgress * 0.55,
+                  }}
+                />
+              </button>
+            )}
+
+            <AnimatePresence>
+              {sealReady && (
+                <motion.div
+                  className="absolute left-1/2 top-[18%] z-[30] h-28 w-20 -translate-x-1/2 pointer-events-none"
+                  initial={{ y: -32, opacity: 0, scale: 0.96 }}
+                  animate={{ y: [0, 10, 0], opacity: 1, scale: 1 }}
+                  exit={{ y: -34, opacity: 0 }}
+                  transition={{ duration: 0.9, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' }}
+                >
+                  <div className="mx-auto h-16 w-7 rounded-t-full rounded-b-lg bg-gradient-to-r from-[#6f4722] via-[#c18b45] to-[#5b3718] shadow-inner" />
+                  <div className="grid h-10 w-20 place-items-center rounded-b-2xl rounded-t-lg bg-gradient-to-br from-[#f2cc78] to-[#9a6426] font-serif text-sm font-bold text-[#462108]/80 shadow-xl">
+                    {sealDate.slice(0, 5)}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <div
+              data-testid="date-wax-seal"
+              className="pointer-events-none absolute left-1/2 top-1/2 z-[30] h-[clamp(66px,16vw,98px)] w-[clamp(66px,16vw,98px)] -translate-x-1/2 -translate-y-1/2"
+            >
+              <motion.div
+                className="relative grid h-full w-full place-items-center text-center font-serif text-[clamp(11px,2.55vw,16px)] font-bold leading-tight text-[#ffd7cc]"
+                initial={false}
+                animate={{
+                  opacity: mode === 'unlock' && phase === 'breakWax' ? Math.max(0.18, 1 - waxScratchProgress * 0.9) : stampProgress,
+                  scale: stampProgress ? [0.2, 1.13, 0.95, 1] : 0.72,
+                  rotate: mode === 'unlock' ? -waxScratchProgress * 18 : 0,
+                  x: mode === 'unlock' ? waxScratchProgress * 34 : 0,
+                  y: mode === 'unlock' && phase !== 'breakWax' ? -10 : -waxScratchProgress * 4,
+                }}
+                transition={{ duration: 0.62, ease: 'easeOut' }}
+                style={{
+                  background: 'radial-gradient(circle at 30% 22%, rgba(255,226,215,.46), transparent 11%), radial-gradient(circle at 74% 76%, rgba(32,0,6,.46), transparent 31%), radial-gradient(circle at 50% 50%, #bd2a38 0 34%, #921827 58%, #5d0d18 80%, #34060d 100%)',
+                  boxShadow: '0 14px 26px rgba(0,0,0,.34), inset 8px 9px 13px rgba(255,210,198,.2), inset -13px -14px 18px rgba(28,0,5,.54), -7px -2px 0 -5px #7f1420, 7px 2px 0 -5px #76131e, 0 -7px 0 -5px #a5202d, 0 7px 0 -5px #5b0c15',
+                  borderRadius: '46% 54% 49% 51% / 52% 45% 55% 48%',
+                }}
+              >
+                <div className="absolute inset-[10%] rounded-full border-[3px] border-[#ffc2b4]/30 shadow-inner sm:border-4" />
+                <div className="absolute inset-[24%] rounded-full border-2 border-[#ffc4b6]/40 shadow-inner" />
+                {mode === 'unlock' && phase === 'breakWax' && (
+                  <>
+                    <span className="absolute left-[24%] top-[45%] h-1 w-[52%] rounded-full bg-[#ffd6cb]/70" style={{ transform: `rotate(-20deg) scaleX(${waxScratchProgress})`, transformOrigin: 'left center' }} />
+                    <span className="absolute left-[34%] top-[31%] h-1 w-[36%] rounded-full bg-[#ffd6cb]/55" style={{ transform: `rotate(38deg) scaleX(${Math.max(0, waxScratchProgress - 0.25) / 0.75})`, transformOrigin: 'left center' }} />
+                  </>
+                )}
+                <span className="relative z-[2] grid h-[52%] w-[64%] place-items-center rounded-full border border-[#ffccbe]/25 bg-[#30030a]/20 shadow-inner">
+                  {sealDate}
+                </span>
+              </motion.div>
+            </div>
+
+            <div
+              data-testid="key-stage"
+              className={`absolute left-0 top-[-44%] z-[40] h-[154%] w-full ${dragLayerActive ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none'}`}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+            />
+          </div>
+        </div>
+
+        <footer className="grid w-full max-w-3xl justify-items-center gap-4 text-center">
+          <div className="h-1.5 w-[min(520px,88vw)] overflow-hidden rounded-full bg-white/20">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#ead8b6] to-[#b72736]"
+              style={{
+                width: `${mode === 'seal' ? ((insertProgress + closeProgress + stampProgress) / 3) * 100 : ((1 - stampProgress) + (1 - closeProgress) + pullProgress) / 3 * 100}%`,
+              }}
+            />
+          </div>
+          <p className="min-h-6 px-2 text-sm leading-snug text-[#f2eadb]/90 sm:text-base">{instruction}</p>
+          {completed && (
+            <motion.div
+              className="grid h-20 w-20 place-items-center rounded-full border border-[#d4a574]/40 bg-[#d4a574]/10"
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
-              transition={{ type: 'spring', stiffness: 160, damping: 14 }}
             >
-              <Check className="h-12 w-12" style={{ color: '#e8bd5a' }} />
+              <Check className="h-9 w-9 text-[#e8bd5a]" />
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </footer>
+      </div>
     </section>
   )
 }
