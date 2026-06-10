@@ -360,7 +360,7 @@ export function CapsuleEditorContent() {
           delivery_date: deliveryDateTime.toISOString(),
           scheduled_at: new Date().toISOString(),
           lock_edit_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
-          lock_delete_at: new Date(8640000000000000).toISOString(),
+          lock_delete_at: new Date('2100-01-01T00:00:00Z').toISOString(),
           images: mediaUrls.length > 0 ? JSON.stringify(mediaUrls) : null,
           audio_urls: audioUrls.length > 0 ? JSON.stringify(audioUrls) : null,
         })
