@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useState, useEffect } from 'react'
+import { useRef, useState, useEffect } from 'react'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/Button'
@@ -11,7 +11,6 @@ import { createClient } from '@/lib/supabase/client'
 import { BrandLogo } from '@/components/BrandLogo'
 import VoiceMemoRecorder from '@/components/VoiceMemoRecorder'
 import { TimeKeyRitual } from '@/components/ritual/TimeKeyRitual'
-import { playThudSound, playEchoSound } from '@/lib/sounds'
 
 import { useI18n } from '@/lib/i18n'
 
@@ -40,9 +39,11 @@ export function CapsuleEditorContent() {
   const [showFontPicker, setShowFontPicker] = useState(false)
   const [showMoodPicker, setShowMoodPicker] = useState(false)
   const [showOptionalTools, setShowOptionalTools] = useState(true)
-  const [inkDryActive, setInkDryActive] = useState(false)
-  const [matteLayerActive, setMatteLayerActive] = useState(false)
-
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date())
+  const dateSectionRef = useRef<HTMLElement | null>(null)
+  const sealSectionRef = useRef<HTMLDivElement | null>(null)
+  const guidedToDateRef = useRef(false)
+  const guidedToSealRef = useRef(false)
   
   const supabase = createClient()
   
@@ -76,6 +77,64 @@ export function CapsuleEditorContent() {
   function formatLongDate(date: Date): string {
     const intlLocale = locale === 'ar' ? 'ar' : locale === 'en' ? 'en-US' : 'de-DE'
     return new Intl.DateTimeFormat(intlLocale, { day: 'numeric', month: 'long', year: 'numeric' }).format(date)
+  }
+
+  function formatMonthTitle(date: Date): string {
+    const intlLocale = locale === 'ar' ? 'ar' : locale === 'en' ? 'en-US' : 'de-DE'
+    return new Intl.DateTimeFormat(intlLocale, { month: 'long', year: 'numeric' }).format(date)
+  }
+
+  function getWeekdayLabels() {
+    if (locale === 'ar') return ['ن', 'ث', 'ر', 'خ', 'ج', 'س', 'ح']
+    if (locale === 'en') return ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
+    return ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
+  }
+
+  function getCalendarDays(monthDate: Date) {
+    const year = monthDate.getFullYear()
+    const month = monthDate.getMonth()
+    const first = new Date(year, month, 1)
+    const firstMondayIndex = (first.getDay() + 6) % 7
+    const start = new Date(year, month, 1 - firstMondayIndex)
+
+    return Array.from({ length: 42 }, (_, index) => {
+      const day = new Date(start)
+      day.setDate(start.getDate() + index)
+      return day
+    })
+  }
+
+  function chooseDeliveryDate(value: string) {
+    setDeliveryDate(value)
+    const selected = new Date(`${value}T12:00:00`)
+    if (!Number.isNaN(selected.getTime())) {
+      setCalendarMonth(new Date(selected.getFullYear(), selected.getMonth(), 1))
+    }
+    setTimeout(() => sealSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), 180)
+  }
+
+  function shiftCalendarMonth(delta: number) {
+    setCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() + delta, 1))
+  }
+
+  function isValidTime(time: string): boolean {
+    return /^([01]\d|2[0-3]):[0-5]\d$/.test(time)
+  }
+
+  function normalizeTimeInput(value: string) {
+    const cleaned = value.replace(/[^\d:]/g, '').slice(0, 5)
+    setDeliveryTime(cleaned)
+  }
+
+  function safeFormatDeliveryDate(dateStr: string, timeStr: string): string {
+    if (!dateStr || !timeStr || /^[:\s]*$/.test(timeStr)) return ''
+    try {
+      const date = new Date(`${dateStr}T${timeStr}`)
+      if (isNaN(date.getTime())) return ''
+      return formatLongDate(date)
+    } catch {
+      return ''
+    }
   }
 
   function addDaysToDate(date: Date, days: number) {
@@ -129,6 +188,7 @@ export function CapsuleEditorContent() {
             const date = new Date(d.delivery_date)
             setDeliveryDate(formatDisplayDate(date))
             setDeliveryTime(date.toTimeString().slice(0, 5))
+            setCalendarMonth(new Date(date.getFullYear(), date.getMonth(), 1))
           }
         }
         setLoadingDraft(false)
@@ -138,6 +198,28 @@ export function CapsuleEditorContent() {
     checkUser()
   }, [supabase, router, draftId, searchParams])
 
+  useEffect(() => {
+    if (guidedToDateRef.current || !content.trim() || deliveryDate) return
+
+    const timer = window.setTimeout(() => {
+      if (content.trim().length >= 40 && dateSectionRef.current) {
+        guidedToDateRef.current = true
+        dateSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }
+    }, 700)
+
+    return () => window.clearTimeout(timer)
+  }, [content, deliveryDate])
+
+  useEffect(() => {
+    if (guidedToSealRef.current || !deliveryDate || !content.trim()) return
+
+    guidedToSealRef.current = true
+    window.setTimeout(() => {
+      sealSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    }, 350)
+  }, [content, deliveryDate])
+
   // Auto-save draft
   const saveDraft = async () => {
     if (!user) return null
@@ -145,13 +227,13 @@ export function CapsuleEditorContent() {
     setSavingDraft(true)
     try {
       // Default delivery date: +1 week from now (required field)
-      const defaultDeliveryDate = deliveryDate
+      const defaultDeliveryDate = deliveryDate && isValidTime(deliveryTime)
         ? new Date(`${deliveryDate}T${deliveryTime}`)
         : addWeeksToDate(new Date(), 1)
 
       const capsuleData = {
         user_id: user.id,
-        title: title || 'Unbenannter Brief',
+        title: title || t('editorUntitledLetter'),
         content,
         status: 'draft',
         delivery_date: defaultDeliveryDate.toISOString(),
@@ -239,29 +321,13 @@ export function CapsuleEditorContent() {
     }
 
     const deliveryDateTime = new Date(`${deliveryDate}T${deliveryTime}`)
-    if (deliveryDateTime <= new Date()) {
+    if (isNaN(deliveryDateTime.getTime()) || deliveryDateTime <= new Date()) {
       setError(t('editorNeedFuture'))
       return
     }
 
     setIsSealing(true)
     setError('')
-
-    // SOUND SYNC: Sound 100ms BEFORE visual impact
-    playThudSound()
-    
-    // Start Ink-Dry animation
-    setInkDryActive(true)
-    
-    // After 1s, show matte layer
-    setTimeout(() => {
-      setMatteLayerActive(true)
-    }, 1000)
-    
-    // After 2s (ink dry complete), play echo
-    setTimeout(() => {
-      playEchoSound()
-    }, 2000)
 
     try {
       let mediaUrls: string[] = []
@@ -271,7 +337,7 @@ export function CapsuleEditorContent() {
       const capsule = await saveDraft()
       
       if (!capsule) {
-        throw new Error('Konnte Entwurf nicht speichern. Bitte überprüfe deine Eingaben.')
+        throw new Error(t('editorDraftSaveError'))
       }
 
 
@@ -293,6 +359,8 @@ export function CapsuleEditorContent() {
           status: 'scheduled',
           delivery_date: deliveryDateTime.toISOString(),
           scheduled_at: new Date().toISOString(),
+          lock_edit_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+          lock_delete_at: new Date(8640000000000000).toISOString(),
           images: mediaUrls.length > 0 ? JSON.stringify(mediaUrls) : null,
           audio_urls: audioUrls.length > 0 ? JSON.stringify(audioUrls) : null,
         })
@@ -307,8 +375,6 @@ export function CapsuleEditorContent() {
       }, 2000)
     } catch (err: any) {
       setError(err.message || t('editorSealError'))
-      setInkDryActive(false)
-      setMatteLayerActive(false)
     } finally {
       setIsSealing(false)
     }
@@ -472,7 +538,7 @@ export function CapsuleEditorContent() {
 
           {/* Form */}
           <div className="space-y-6">
-            <section className="mfm-surface-strong rounded-[28px] p-5 sm:p-6">
+            <section ref={dateSectionRef} className="mfm-surface-strong rounded-[28px] p-5 sm:p-6">
               <div className="flex items-start gap-4 mb-5">
                 <div className="w-10 h-10 rounded-2xl bg-primary text-white flex items-center justify-center font-bold shrink-0">1</div>
                 <div>
@@ -585,14 +651,14 @@ export function CapsuleEditorContent() {
                 </div>
               )}
               
-              <div className={`relative ${inkDryActive ? 'seal-animation-container' : ''}`}>
+              <div className="relative">
                 <textarea
                   data-testid="letter-content"
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   placeholder={t('editorMessagePlaceholder')}
                   rows={12}
-                  className={`w-full px-4 py-3 rounded-xl border-2 transition-all focus:outline-none resize-none ${inkDryActive ? 'animate-ink-dry time-weaver-editor' : ''}`}
+                  className="w-full px-4 py-3 rounded-xl border-2 transition-all focus:outline-none resize-none"
                   style={{
                     background: '#FFFBF7',
                     borderColor: '#EDE4D8',
@@ -605,37 +671,9 @@ export function CapsuleEditorContent() {
                   onBlur={(e) => e.target.style.borderColor = '#EDE4D8'}
                   readOnly={isSealing}
                 />
-                
-                {/* Matte Protection Layer */}
-                <AnimatePresence>
-                  {matteLayerActive && (
-                    <motion.div 
-                      className="matte-overlay rounded-xl"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ duration: 1.5, ease: 'easeInOut' }}
-                    />
-                  )}
-                </AnimatePresence>
-                
-                {/* Visual Stamp (appears during sealing) */}
-                <AnimatePresence>
-                  {isSealing && !showSuccess && (
-                    <motion.div 
-                      className="absolute inset-0 flex items-center justify-center z-20"
-                      initial={{ opacity: 0, scale: 0.5 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: 0.3 }}
-                    >
-                      <div className="w-32 h-32 rounded-full flex items-center justify-center animate-stamp-drop" style={{ background: '#722F37' }}>
-                        <span className="text-white text-2xl font-bold">✦</span>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
               </div>
               <p className="mt-1 text-xs" style={{ color: '#6B5B4F' }}>
-                {content.length} Zeichen
+                {t('editorCharacterCount', { count: content.length })}
                 {selectedMood && (
                   <span className="ml-2">
                     • <span className="mr-1">{selectedMood}</span>
@@ -658,28 +696,30 @@ export function CapsuleEditorContent() {
               {/* Visual timeline preset cards */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
                 {[
-                  { label: t('quickWeek'), days: 7, icon: '☕', desc: t('quickWeek') },
-                  { label: t('quickMonth'), days: 30, icon: '🌙', desc: t('quickMonth') },
-                  { label: t('quickThreeMonths'), days: 90, icon: '🌱', desc: t('quickThreeMonths') },
-                  { label: t('quickSixMonths'), days: 180, icon: '🌸', desc: t('quickSixMonths') },
-                  { label: t('quickYear'), days: 365, icon: '🎂', desc: t('quickYear') },
-                  { label: t('quickFiveYears'), days: 365 * 5, icon: '🌟', desc: t('quickFiveYears') },
-                ].map(({ label, days, icon }) => {
+                  { label: t('quickWeek'), days: 7, mark: '7d' },
+                  { label: t('quickMonth'), days: 30, mark: '1m' },
+                  { label: t('quickThreeMonths'), days: 90, mark: '3m' },
+                  { label: t('quickSixMonths'), days: 180, mark: '6m' },
+                  { label: t('quickYear'), days: 365, mark: '1y' },
+                  { label: t('quickFiveYears'), days: 365 * 5, mark: '5y' },
+                ].map(({ label, days, mark }) => {
                   const future = formatDisplayDate(addDaysToDate(new Date(), days))
                   const isActive = deliveryDate === future
                   return (
                     <motion.button
                       key={label}
-                      onClick={() => setDeliveryDate(future)}
+                      onClick={() => {
+                        chooseDeliveryDate(future)
+                      }}
                       whileHover={{ scale: 1.03, y: -1 }}
                       whileTap={{ scale: 0.97 }}
-                      className="relative rounded-xl p-4 text-left transition-all border-2"
+                      className="relative rounded-2xl p-4 text-left transition-all border-2"
                       style={{
-                        background: isActive ? '#FFFBF7' : '#F5EDE4',
+                        background: isActive ? '#FFFBF7' : '#F6F1E8',
                         borderColor: isActive ? '#722F37' : 'transparent',
                       }}
                     >
-                      <span className="text-lg">{icon}</span>
+                      <span className="inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-[#2F241C] px-2 text-xs font-bold uppercase text-[#F8EEDB]">{mark}</span>
                       <p className="text-sm font-semibold mt-1" style={{ color: '#4A3428' }}>{label}</p>
                       <p className="text-xs" style={{ color: '#6B5B4F' }}>{future}</p>
                     </motion.button>
@@ -688,31 +728,127 @@ export function CapsuleEditorContent() {
               </div>
 
               {/* Exact date/time precision */}
-              <div className="flex flex-col sm:flex-row gap-4 items-end">
-                <div className="flex-1 w-full">
-                  <label className="block text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: '#6B5B4F' }}>
-                    Präzises Datum
-                  </label>
-                  <input
-                    id="delivery-date"
-                    type="date"
-                    value={deliveryDate}
-                    onChange={(e) => setDeliveryDate(e.target.value)}
-                    className="w-full px-4 py-3.5 rounded-xl border-2 bg-white focus:border-primary focus:outline-none transition-all"
-                    style={{ color: '#4A3428', borderColor: '#EDE4D8' }}
-                  />
+              <div className="rounded-2xl border p-4" style={{ background: '#FFFBF7', borderColor: '#E7D8C1' }}>
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#8B7355' }}>{t('editorReturnMoment')}</p>
+                    <p className="text-lg font-semibold" style={{ color: '#4A3428' }}>
+                      {deliveryDate
+                        ? t('editorDeliveryPreviewLine', {
+                            date: safeFormatDeliveryDate(deliveryDate, deliveryTime),
+                            time: deliveryTime,
+                          })
+                        : t('editorReturnMomentEmpty')}
+                    </p>
+                  </div>
+                  <Clock className="h-5 w-5 shrink-0" style={{ color: '#722F37' }} />
                 </div>
-                <div className="w-full sm:w-40">
-                  <label className="block text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: '#6B5B4F' }}>
-                    Uhrzeit
-                  </label>
-                  <input
-                    type="time"
-                    value={deliveryTime}
-                    onChange={(e) => setDeliveryTime(e.target.value)}
-                    className="w-full px-4 py-3.5 rounded-xl border-2 bg-white focus:border-primary focus:outline-none transition-all"
-                    style={{ color: '#4A3428', borderColor: '#EDE4D8' }}
-                  />
+                <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
+                  <div className="rounded-2xl border p-4" style={{ background: '#FDF8F3', borderColor: '#E7D8C1' }}>
+                    <div className="mb-4 flex items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        onClick={() => shiftCalendarMonth(-1)}
+                        className="grid h-9 w-9 place-items-center rounded-full border text-lg transition hover:bg-white"
+                        style={{ borderColor: '#E7D8C1', color: '#4A3428' }}
+                        aria-label="Previous month"
+                      >
+                        {dir === 'rtl' ? '›' : '‹'}
+                      </button>
+                      <div className="text-center">
+                        <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#8B7355' }}>{t('editorPreciseDate')}</p>
+                        <p className="font-serif text-xl font-semibold capitalize" style={{ color: '#2F241C' }}>
+                          {formatMonthTitle(calendarMonth)}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => shiftCalendarMonth(1)}
+                        className="grid h-9 w-9 place-items-center rounded-full border text-lg transition hover:bg-white"
+                        style={{ borderColor: '#E7D8C1', color: '#4A3428' }}
+                        aria-label="Next month"
+                      >
+                        {dir === 'rtl' ? '‹' : '›'}
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold uppercase tracking-wide" style={{ color: '#8B7355' }}>
+                      {getWeekdayLabels().map((day) => (
+                        <span key={day} className="py-1">{day}</span>
+                      ))}
+                    </div>
+
+                    <div className="mt-2 grid grid-cols-7 gap-1">
+                      {getCalendarDays(calendarMonth).map((day) => {
+                        const value = formatDisplayDate(day)
+                        const today = new Date()
+                        today.setHours(0, 0, 0, 0)
+                        const isPast = day < today
+                        const isCurrentMonth = day.getMonth() === calendarMonth.getMonth()
+                        const isSelected = value === deliveryDate
+
+                        return (
+                          <button
+                            key={value}
+                            type="button"
+                            disabled={isPast}
+                            onClick={() => chooseDeliveryDate(value)}
+                            className="aspect-square rounded-xl text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-30"
+                            style={{
+                              background: isSelected ? '#722F37' : isCurrentMonth ? '#FFFBF7' : 'transparent',
+                              color: isSelected ? '#FFFFFF' : isCurrentMonth ? '#4A3428' : '#A08B72',
+                              border: isSelected ? '1px solid #722F37' : '1px solid transparent',
+                            }}
+                          >
+                            {day.getDate()}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border p-4" style={{ background: '#FDF8F3', borderColor: '#E7D8C1' }}>
+                    <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#8B7355' }}>
+                      {t('editorTimeLabel')}
+                    </p>
+                    <p className="mt-1 text-sm leading-relaxed" style={{ color: '#6B5B4F' }}>
+                      {t('editorTimeTender')}
+                    </p>
+                    <div className="mt-4 grid grid-cols-2 gap-2">
+                      {['09:00', '12:00', '18:00', '23:00'].map((time) => (
+                        <button
+                          key={time}
+                          type="button"
+                          onClick={() => setDeliveryTime(time)}
+                          className="rounded-xl border px-3 py-3 text-sm font-semibold transition"
+                          style={{
+                            background: deliveryTime === time ? '#722F37' : '#FFFBF7',
+                            borderColor: deliveryTime === time ? '#722F37' : '#E7D8C1',
+                            color: deliveryTime === time ? '#FFFFFF' : '#4A3428',
+                          }}
+                        >
+                          {time}
+                        </button>
+                      ))}
+                    </div>
+                    <label className="mt-4 block text-xs font-semibold uppercase tracking-wider" style={{ color: '#8B7355' }}>
+                      {t('editorCustomTime')}
+                    </label>
+                    <div className="mt-2 flex items-center gap-3 rounded-xl border bg-white px-4 py-3" style={{ borderColor: '#E7D8C1' }}>
+                      <input
+                        inputMode="numeric"
+                        value={deliveryTime}
+                        onChange={(e) => normalizeTimeInput(e.target.value)}
+                        onBlur={() => {
+                          if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(deliveryTime)) setDeliveryTime('09:00')
+                        }}
+                        placeholder="09:00"
+                        className="w-full bg-transparent text-lg font-semibold outline-none"
+                        style={{ color: '#4A3428' }}
+                      />
+                      <Clock className="h-5 w-5 shrink-0" style={{ color: '#722F37' }} />
+                    </div>
+                  </div>
                 </div>
               </div>
               <p className="mt-2 text-xs" style={{ color: '#8B7355' }}>
@@ -736,7 +872,10 @@ export function CapsuleEditorContent() {
                         {t('editorDeliveryPreview')}
                       </p>
                       <p className="text-base font-semibold" style={{ color: '#722F37' }}>
-                        {formatLongDate(new Date(`${deliveryDate}T${deliveryTime}`))} · {deliveryTime} Uhr
+                        {t('editorDeliveryPreviewLine', {
+                          date: safeFormatDeliveryDate(deliveryDate, deliveryTime),
+                          time: deliveryTime,
+                        })}
                       </p>
                     </div>
                   </div>
@@ -879,7 +1018,7 @@ export function CapsuleEditorContent() {
             )}
 
             {/* Preview + Seal Buttons */}
-            <div className="sticky bottom-4 z-30 mfm-surface rounded-2xl p-2 flex gap-2 sm:gap-3">
+            <div ref={sealSectionRef} className="sticky bottom-4 z-30 mfm-surface rounded-2xl p-2 flex gap-2 sm:gap-3">
               <button
                 onClick={() => {
                   setError('')
@@ -986,7 +1125,7 @@ export function CapsuleEditorContent() {
                   {/* Envelope Footer */}
                   <div className="p-4 text-center border-t" style={{ background: '#F5EDE4', borderColor: '#EDE4D8' }}>
                     <p className="text-sm" style={{ color: '#6B5B4F' }}>
-                      {t('editorDeliveredOn', { date: formatLongDate(new Date(`${deliveryDate}T${deliveryTime}`)), time: deliveryTime })}
+                      {t('editorDeliveredOn', { date: safeFormatDeliveryDate(deliveryDate, deliveryTime), time: deliveryTime })}
                     </p>
                     <p className="text-xs mt-1" style={{ color: '#722F37' }}>
                       Message Future Me
@@ -1022,6 +1161,7 @@ export function CapsuleEditorContent() {
             >
               <TimeKeyRitual
                 mode="seal"
+                deliveryDate={deliveryDate}
                 busy={isSealing}
                 onComplete={() => {
                   setShowSealingRitual(false)
@@ -1057,7 +1197,7 @@ export function CapsuleEditorContent() {
                 {t('editorSuccessTitle')}
               </h2>
               <p className="mb-6" style={{ color: '#6B5B4F' }}>
-                {t('editorSuccessText', { date: deliveryDate ? formatLongDate(new Date(`${deliveryDate}T${deliveryTime}`)) : '' }).split('\n').map((line, index) => (
+                {t('editorSuccessText', { date: deliveryDate ? safeFormatDeliveryDate(deliveryDate, deliveryTime) : '' }).split('\n').map((line, index) => (
                   <span key={line}>
                     {index > 0 && <br />}
                     {line}
@@ -1089,10 +1229,11 @@ function SparklesIcon({ className }: { className?: string }) {
 }
 
 function AIAssistButton({ content, setContent }: { content: string; setContent: (v: string) => void }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const [loading, setLoading] = useState<string | null>(null)
   const [showResult, setShowResult] = useState(false)
   const [resultText, setResultText] = useState('')
+  const [errorText, setErrorText] = useState('')
 
   const actions = [
     { id: 'spellcheck', label: t('aiSpellcheck'), icon: '✓', desc: t('aiSpellcheckDesc') },
@@ -1104,19 +1245,24 @@ function AIAssistButton({ content, setContent }: { content: string; setContent: 
   const handleAction = async (action: string) => {
     if (!content.trim()) return
     setLoading(action)
+    setErrorText('')
     try {
       const res = await fetch('/api/ai/polish', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: content, action }),
+        body: JSON.stringify({ text: content, action, language: locale }),
       })
       const data = await res.json()
+      if (!res.ok || data.error) {
+        setErrorText(t('aiTryAgain'))
+        return
+      }
       if (data.result) {
         setResultText(data.result)
         setShowResult(true)
       }
     } catch {
-      // silent
+      setErrorText(t('aiTryAgain'))
     } finally {
       setLoading(null)
     }
@@ -1147,6 +1293,11 @@ function AIAssistButton({ content, setContent }: { content: string; setContent: 
           </button>
         ))}
       </div>
+      {errorText && (
+        <p className="mt-2 max-w-md rounded-xl border border-primary/10 bg-primary/5 px-3 py-2 text-xs leading-relaxed text-ink-light">
+          {errorText}
+        </p>
+      )}
 
       {/* Result Modal */}
       {showResult && (
