@@ -76,9 +76,9 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Calculate lock dates
-    const lockEditAt = new Date(now.getTime() + 24 * 60 * 60 * 1000)
-    const lockDeleteAt = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000)
+    // Sealed letters stay editable for 10 minutes; deletion stays available.
+    const lockEditAt = new Date(now.getTime() + 10 * 60 * 1000)
+    const lockDeleteAt = new Date(8640000000000000)
     const lockPreviewAt = new Date(deliveryDateTime.getTime() - 24 * 60 * 60 * 1000)
 
     // Create capsule

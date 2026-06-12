@@ -11,6 +11,7 @@ import { createClient } from '@/lib/supabase/client'
 import { BrandLogo } from '@/components/BrandLogo'
 import VoiceMemoRecorder from '@/components/VoiceMemoRecorder'
 import { TimeKeyRitual } from '@/components/ritual/TimeKeyRitual'
+import { DEV_USER, isDevPreviewMode } from '@/lib/dev-mode'
 
 import { useI18n } from '@/lib/i18n'
 
@@ -121,6 +122,16 @@ export function CapsuleEditorContent() {
     return /^([01]\d|2[0-3]):[0-5]\d$/.test(time)
   }
 
+  function getSafeDeliveryTime(time = deliveryTime): string {
+    return isValidTime(time) ? time : '09:00'
+  }
+
+  function getDeliveryDateTime(dateStr = deliveryDate, timeStr = deliveryTime): Date | null {
+    if (!dateStr) return null
+    const date = new Date(`${dateStr}T${getSafeDeliveryTime(timeStr)}`)
+    return Number.isNaN(date.getTime()) ? null : date
+  }
+
   function normalizeTimeInput(value: string) {
     const cleaned = value.replace(/[^\d:]/g, '').slice(0, 5)
     setDeliveryTime(cleaned)
@@ -129,8 +140,8 @@ export function CapsuleEditorContent() {
   function safeFormatDeliveryDate(dateStr: string, timeStr: string): string {
     if (!dateStr || !timeStr || /^[:\s]*$/.test(timeStr)) return ''
     try {
-      const date = new Date(`${dateStr}T${timeStr}`)
-      if (isNaN(date.getTime())) return ''
+      const date = getDeliveryDateTime(dateStr, timeStr)
+      if (!date) return ''
       return formatLongDate(date)
     } catch {
       return ''
@@ -164,12 +175,18 @@ export function CapsuleEditorContent() {
     const checkUser = async () => {
       const { data: { session } } = await supabase.auth.getSession()
       const user = session?.user
-      
+
       if (!user) {
+        // Dev preview (?test=1) lets local tooling exercise the editor
+        // without a Supabase session; disabled in production builds.
+        if (isDevPreviewMode(searchParams)) {
+          setUser(DEV_USER)
+          return
+        }
         router.push('/auth')
         return
       }
-      
+
       setUser(user)
       
       if (draftId) {
@@ -227,9 +244,7 @@ export function CapsuleEditorContent() {
     setSavingDraft(true)
     try {
       // Default delivery date: +1 week from now (required field)
-      const defaultDeliveryDate = deliveryDate && isValidTime(deliveryTime)
-        ? new Date(`${deliveryDate}T${deliveryTime}`)
-        : addWeeksToDate(new Date(), 1)
+      const defaultDeliveryDate = getDeliveryDateTime() || addWeeksToDate(new Date(), 1)
 
       const capsuleData = {
         user_id: user.id,
@@ -241,7 +256,7 @@ export function CapsuleEditorContent() {
         is_public: false,
         // Required lock columns - use reasonable defaults for drafts
         lock_edit_at: addWeeksToDate(new Date(), 1).toISOString(),
-        lock_delete_at: addWeeksToDate(new Date(), 2).toISOString(),
+        lock_delete_at: new Date(8640000000000000).toISOString(),
         lock_preview_at: addMonthsToDate(new Date(), 6).toISOString(),
         updated_at: new Date().toISOString(),
       }
@@ -293,8 +308,8 @@ export function CapsuleEditorContent() {
       return
     }
 
-    const deliveryDateTime = new Date(`${deliveryDate}T${deliveryTime}`)
-    if (deliveryDateTime <= new Date()) {
+    const deliveryDateTime = getDeliveryDateTime()
+    if (!deliveryDateTime || deliveryDateTime <= new Date()) {
       setError(t('editorNeedFuture'))
       return
     }
@@ -320,8 +335,8 @@ export function CapsuleEditorContent() {
       return
     }
 
-    const deliveryDateTime = new Date(`${deliveryDate}T${deliveryTime}`)
-    if (isNaN(deliveryDateTime.getTime()) || deliveryDateTime <= new Date()) {
+    const deliveryDateTime = getDeliveryDateTime()
+    if (!deliveryDateTime || deliveryDateTime <= new Date()) {
       setError(t('editorNeedFuture'))
       return
     }
@@ -360,7 +375,7 @@ export function CapsuleEditorContent() {
           delivery_date: deliveryDateTime.toISOString(),
           scheduled_at: new Date().toISOString(),
           lock_edit_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
-          lock_delete_at: new Date('2100-01-01T00:00:00Z').toISOString(),
+          lock_delete_at: new Date(8640000000000000).toISOString(),
           images: mediaUrls.length > 0 ? JSON.stringify(mediaUrls) : null,
           audio_urls: audioUrls.length > 0 ? JSON.stringify(audioUrls) : null,
         })
@@ -736,7 +751,7 @@ export function CapsuleEditorContent() {
                       {deliveryDate
                         ? t('editorDeliveryPreviewLine', {
                             date: safeFormatDeliveryDate(deliveryDate, deliveryTime),
-                            time: deliveryTime,
+                            time: getSafeDeliveryTime(),
                           })
                         : t('editorReturnMomentEmpty')}
                     </p>
@@ -763,6 +778,7 @@ export function CapsuleEditorContent() {
                       </div>
                       <button
                         type="button"
+                        data-testid="calendar-next-month"
                         onClick={() => shiftCalendarMonth(1)}
                         className="grid h-9 w-9 place-items-center rounded-full border text-lg transition hover:bg-white"
                         style={{ borderColor: '#E7D8C1', color: '#4A3428' }}
@@ -791,6 +807,7 @@ export function CapsuleEditorContent() {
                           <button
                             key={value}
                             type="button"
+                            data-testid="calendar-day"
                             disabled={isPast}
                             onClick={() => chooseDeliveryDate(value)}
                             className="aspect-square rounded-xl text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-30"
@@ -852,7 +869,7 @@ export function CapsuleEditorContent() {
                 </div>
               </div>
               <p className="mt-2 text-xs" style={{ color: '#8B7355' }}>
-                ⋆ {t('editorDeliveryTime', { time: deliveryTime || '09:00' })}
+                ⋆ {t('editorDeliveryTime', { time: getSafeDeliveryTime() })}
               </p>
 
               {/* Preview */}
@@ -874,7 +891,7 @@ export function CapsuleEditorContent() {
                       <p className="text-base font-semibold" style={{ color: '#722F37' }}>
                         {t('editorDeliveryPreviewLine', {
                           date: safeFormatDeliveryDate(deliveryDate, deliveryTime),
-                          time: deliveryTime,
+                          time: getSafeDeliveryTime(),
                         })}
                       </p>
                     </div>
@@ -1033,6 +1050,7 @@ export function CapsuleEditorContent() {
                   // Show preview inline - we'll toggle a preview section
                   document.getElementById('preview-section')?.scrollIntoView({ behavior: 'smooth' })
                 }}
+                data-testid="preview-toggle"
                 className="mfm-pressable flex-1 px-4 sm:px-6 py-4 rounded-xl border-2 font-medium transition-all flex items-center justify-center gap-2"
                 style={{ 
                   background: '#FFFBF7',
@@ -1125,7 +1143,7 @@ export function CapsuleEditorContent() {
                   {/* Envelope Footer */}
                   <div className="p-4 text-center border-t" style={{ background: '#F5EDE4', borderColor: '#EDE4D8' }}>
                     <p className="text-sm" style={{ color: '#6B5B4F' }}>
-                      {t('editorDeliveredOn', { date: safeFormatDeliveryDate(deliveryDate, deliveryTime), time: deliveryTime })}
+                      {t('editorDeliveredOn', { date: safeFormatDeliveryDate(deliveryDate, deliveryTime), time: getSafeDeliveryTime() })}
                     </p>
                     <p className="text-xs mt-1" style={{ color: '#722F37' }}>
                       Message Future Me

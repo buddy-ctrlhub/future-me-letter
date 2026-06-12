@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
 import vm from 'node:vm'
 import ts from 'typescript'
 
@@ -19,6 +20,8 @@ const compiled = ts.transpileModule(source, {
 const sandbox = {
   exports: {},
   module: { exports: {} },
+  require: createRequire(import.meta.url),
+  process: { env: { MAGIC_LINK_SECRET: 'test-secret-for-static-checks' } },
   Buffer,
   Date,
   URL,
@@ -32,15 +35,28 @@ const email = 'teen.tester@example.com'
 const now = 1780970000000
 
 const currentToken = generateMagicToken(email, now)
-assert.equal(JSON.stringify(parseMagicToken(currentToken, now + 1000)), JSON.stringify({ email }), 'current token format must parse')
-
-const legacyRaw = JSON.stringify({ e: email, t: now.toString(36) })
-const legacyToken = Buffer.from(legacyRaw, 'utf8').toString('base64url')
-assert.equal(JSON.stringify(parseMagicToken(legacyToken, now + 1000)), JSON.stringify({ email }), 'legacy token format must parse')
+assert.equal(JSON.stringify(parseMagicToken(currentToken, now + 1000)), JSON.stringify({ email }), 'signed token must parse')
 
 assert.equal(parseMagicToken(currentToken, now + 3600001), null, 'expired token must be rejected')
+
+// Tokens must be HMAC-signed: anything an attacker can build from the email
+// alone has to be rejected, otherwise any account can be taken over.
+const forgedUnsigned = `${Buffer.from(email, 'utf8').toString('base64url')}.${now.toString(36)}`
+assert.equal(parseMagicToken(forgedUnsigned, now + 1000), null, 'unsigned token must be rejected')
+
+const forgedLegacy = Buffer.from(JSON.stringify({ e: email, t: now.toString(36) }), 'utf8').toString('base64url')
+assert.equal(parseMagicToken(forgedLegacy, now + 1000), null, 'legacy unsigned token must be rejected')
+
+const tampered = currentToken.replace(/\.[^.]+$/, '.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')
+assert.equal(parseMagicToken(tampered, now + 1000), null, 'token with wrong signature must be rejected')
+
 assert.match(deriveMagicPassword(email), /[A-Z].*[a-z]|[a-z].*[A-Z]/, 'derived password needs mixed case')
 assert.match(deriveMagicPassword(email), /\d/, 'derived password needs a digit')
+assert.doesNotMatch(
+  Buffer.from(`mfm_${email}`, 'utf8').toString('base64url'),
+  new RegExp(deriveMagicPassword(email).substring(0, 12)),
+  'derived password must not be computable from the email alone'
+)
 
 const magicPage = readFileSync(magicPagePath, 'utf8')
 assert.match(magicPage, /@\/lib\/supabase\/client/, 'magic page must use the app browser client so sessions persist for dashboard')

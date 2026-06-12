@@ -1,1 +1,17 @@
-nul 
+nul
+
+# dependencies / build
+node_modules/
+.next/
+tsconfig.tsbuildinfo
+
+# secrets — never commit
+.env.local
+.env*.local
+
+# local tooling & artifacts
+.vercel/
+.superpowers/
+supabase/.temp/
+test-results/
+*.log

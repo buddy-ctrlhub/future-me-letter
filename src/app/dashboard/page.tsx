@@ -1,83 +1,86 @@
 'use client'
 export const dynamic = 'force-dynamic'
 
-import { useEffect, useState, useCallback } from 'react'
-import { motion } from 'framer-motion'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import {
+  Calendar,
+  Clock,
+  Copy,
+  Edit3,
+  Eye,
+  FileText,
+  Lock,
+  LogOut,
+  Plus,
+  Printer,
+  Send,
+  Share2,
+  Trash2,
+} from 'lucide-react'
+import { BrandLogo } from '@/components/BrandLogo'
+import { Button } from '@/components/ui/Button'
+import { createDemoCapsules, DEV_USER, isDevPreviewMode } from '@/lib/dev-mode'
+import { useI18n } from '@/lib/i18n'
 import { createClient } from '@/lib/supabase/client'
 import { Capsule } from '@/lib/types'
-import { Button } from '@/components/ui/Button'
 import { formatDate, getCountdownText } from '@/lib/utils'
 
-import { useI18n } from '@/lib/i18n'
-import {
-  Plus, LogOut, Feather, FileText, Clock, Send,
-  Calendar, Lock, Trash2, Eye, Edit3, ShieldCheck
-} from 'lucide-react'
-
-function Badge({ children, variant = 'default', className = '' }: {
+function Badge({ children, variant = 'default' }: {
   children: React.ReactNode
-  variant?: 'default' | 'success' | 'warning' | 'error' | 'info'
-  className?: string
+  variant?: 'default' | 'success' | 'warning' | 'info'
 }) {
   const variants = {
     default: 'bg-parchment text-ink-light',
-    success: 'bg-green-100 text-green-700',
-    warning: 'bg-amber-100 text-amber-700',
-    error: 'bg-red-100 text-red-700',
-    info: 'bg-blue-100 text-blue-700'
+    success: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    warning: 'bg-amber-50 text-amber-700 border-amber-200',
+    info: 'bg-primary/10 text-primary border-primary/20',
   }
+
   return (
-    <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium ${variants[variant]} ${className}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium ${variants[variant]}`}>
       {children}
     </span>
   )
 }
 
+function stripContent(content = '') {
+  return content.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
 export default function DashboardPage() {
   const router = useRouter()
-  const { t, locale } = useI18n()
+  const { t, locale, dir } = useI18n()
   const [capsules, setCapsules] = useState<Capsule[]>([])
   const [user, setUser] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null)
-  const [testingDelivery, setTestingDelivery] = useState<string | null>(null)
+  const [shareOpen, setShareOpen] = useState<string | null>(null)
+  const [toast, setToast] = useState('')
   const supabase = createClient()
 
   const isCapsuleOpenable = (capsule: Capsule) => {
     return capsule.status === 'sent' || capsule.status === 'delivered' || new Date(capsule.delivery_date) <= new Date()
   }
 
-  const handleTestDelivery = async (capsuleId: string) => {
-    setTestingDelivery(capsuleId)
-    try {
-      const res = await fetch(`/api/trigger-delivery?capsule_id=${capsuleId}`)
-      const data = await res.json()
-      if (data.results?.delivered?.length > 0) {
-        if (user) fetchCapsules(user.id)
-      } else {
-        alert('Delivery failed: ' + (data.error || data.results?.failed?.[0]?.error))
-      }
-    } catch (err) {
-      console.error('Test delivery error:', err)
-      alert('Fehler beim Testen der Zustellung')
-    } finally {
-      setTestingDelivery(null)
-    }
+  const canEditCapsule = (capsule: Capsule) => {
+    if (capsule.status === 'draft') return true
+    if (capsule.status !== 'scheduled') return false
+    const sealedAt = new Date(capsule.scheduled_at || capsule.updated_at || capsule.created_at).getTime()
+    return Number.isFinite(sealedAt) && Date.now() - sealedAt <= 10 * 60 * 1000
   }
 
   const fetchCapsules = useCallback(async (userId: string) => {
     try {
       const { data, error } = await supabase
         .from('capsules')
-        .select('*')
+        .select('id,user_id,title,content,status,delivery_date,timezone,is_public,share_token,created_at,updated_at,scheduled_at,sent_at,lock_edit_at,lock_delete_at,lock_preview_at,images,audio_urls,has_audio')
         .eq('user_id', userId)
         .order('created_at', { ascending: false })
+
       if (error) throw error
       setCapsules(data || [])
-    } catch {
-      // silent
     } finally {
       setLoading(false)
     }
@@ -87,36 +90,43 @@ export default function DashboardPage() {
     const checkUser = async () => {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session?.user) {
+        // Dev preview (?test=1) shows demo letters so local tooling can
+        // exercise the dashboard without a session; disabled in production.
+        if (isDevPreviewMode()) {
+          setUser(DEV_USER)
+          setCapsules(createDemoCapsules(locale))
+          setLoading(false)
+          return
+        }
         setLoading(false)
         router.push('/auth')
         return
       }
 
-      const user = session.user
-      setUser(user)
-
-      // Fetch profile language if not yet in localStorage
+      setUser(session.user)
       if (!localStorage.getItem('mfm-language')) {
         try {
-          const { data: profile } = await (supabase
-            .from('profiles') as any)
+          const { data: profile } = await (supabase.from('profiles') as any)
             .select('preferred_language')
-            .eq('id', user.id)
+            .eq('id', session.user.id)
             .single()
-          if (profile?.preferred_language) {
-            localStorage.setItem('mfm-language', profile.preferred_language)
-            window.location.reload()
-          }
+          if (profile?.preferred_language) localStorage.setItem('mfm-language', profile.preferred_language)
         } catch {
-          // non-critical
+          // Language sync is nice to have; dashboard must still load.
         }
       }
-
-      fetchCapsules(user.id)
+      fetchCapsules(session.user.id)
     }
+
     checkUser()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [fetchCapsules, router, supabase])
+
+  const stats = useMemo(() => {
+    const pending = capsules.filter(c => c.status === 'scheduled' && !isCapsuleOpenable(c)).length
+    const arrived = capsules.filter(c => c.status === 'sent' || c.status === 'delivered' || (c.status === 'scheduled' && isCapsuleOpenable(c))).length
+    const drafts = capsules.filter(c => c.status === 'draft').length
+    return { pending, arrived, drafts }
+  }, [capsules])
 
   const handleLogout = async () => {
     await supabase.auth.signOut()
@@ -124,257 +134,204 @@ export default function DashboardPage() {
   }
 
   const handleDelete = async (id: string) => {
-    try {
-      await supabase.from('capsules').delete().eq('id', id).eq('user_id', user?.id)
-      setCapsules(prev => prev.filter(c => c.id !== id))
-      setDeleteConfirm(null)
-    } catch (err) {
-      alert('Konnte nicht gelöscht werden.')
+    const { error } = await supabase.from('capsules').delete().eq('id', id).eq('user_id', user?.id)
+    if (error) {
+      setToast(t('dashDeleteError'))
+      window.setTimeout(() => setToast(''), 2500)
+      return
     }
+    setCapsules(prev => prev.filter(c => c.id !== id))
+    setDeleteConfirm(null)
+    setToast(t('dashDeleted'))
+    window.setTimeout(() => setToast(''), 2500)
   }
 
-  const pendingCapsules = capsules.filter(c => c.status === 'scheduled')
-  const sentCapsules = capsules.filter(c => c.status === 'sent' || c.status === 'delivered')
-  const drafts = capsules.filter(c => c.status === 'draft')
+  const getCapsuleUrl = (capsule: Capsule) => {
+    if (typeof window === 'undefined') return ''
+    return `${window.location.origin}/capsule/${capsule.id}`
+  }
 
-  if (loading) return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: '#FDF8F3' }}>
-      <div className="flex flex-col items-center gap-4">
-        <div className="w-12 h-12 border-4 rounded-full animate-spin" style={{ borderColor: '#F5EDE4', borderTopColor: '#722F37' }} />
-        <p style={{ color: '#6B5B4F' }}>{t('dashLoading')}</p>
+  const copyCapsuleLink = async (capsule: Capsule) => {
+    await navigator.clipboard?.writeText(getCapsuleUrl(capsule))
+    setToast(t('dashShareCopied') || 'Link kopiert.')
+    setShareOpen(null)
+    window.setTimeout(() => setToast(''), 2500)
+  }
+
+  const handleShareCapsule = async (capsule: Capsule) => {
+    const url = getCapsuleUrl(capsule)
+    if (navigator.share) {
+      await navigator.share({ title: capsule.title || 'Message Future Me', url })
+      setShareOpen(null)
+      return
+    }
+    await copyCapsuleLink(capsule)
+  }
+
+  const handlePrintCapsule = (capsuleId: string) => {
+    window.open(`/capsule/${capsuleId}?print=1`, '_blank', 'noopener,noreferrer')
+  }
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FDF8F3]">
+        <div className="flex flex-col items-center gap-4">
+          <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#F5EDE4] border-t-primary" />
+          <p className="text-ink-light">{t('dashLoading')}</p>
+        </div>
       </div>
-    </div>
-  )
+    )
+  }
 
   return (
-    <div className="min-h-screen" style={{ background: '#FDF8F3' }}>
-      {/* Header */}
-      <header className="sticky top-0 z-50 border-b backdrop-blur-md" style={{ background: 'rgba(255, 251, 247, 0.9)', borderColor: '#EDE4D8' }}>
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-gradient-to-br from-primary to-primary-light">
-              <Feather className="w-6 h-6 text-white" />
-            </div>
-            <span className="text-xl font-semibold" style={{ color: '#4A3428' }}>Message Future Me</span>
-          </Link>
-          <div className="flex items-center gap-4">
-            <span className="text-sm hidden sm:block" style={{ color: '#6B5B4F' }}>{user?.email}</span>
-
-            <Button variant="ghost" size="sm" onClick={handleLogout}>
-              <LogOut className="w-4 h-4" />
+    <div className="min-h-screen bg-[#FDF8F3]" dir={dir}>
+      <header className="sticky top-0 z-40 border-b border-[#EDE4D8] bg-[#FFFBF7]/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <BrandLogo size="md" />
+          <div className="flex items-center gap-2">
+            <span className="hidden max-w-[220px] truncate text-sm text-ink-light md:block">{user?.email}</span>
+            <Button variant="ghost" size="sm" onClick={handleLogout} aria-label="Logout">
+              <LogOut className="h-4 w-4" />
             </Button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-6 py-12">
-        {/* Welcome */}
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-12">
-          <h1 className="text-4xl font-bold mb-2" style={{ color: '#4A3428' }}>{t('dashWillkommen')}</h1>
-          <p className="text-lg" style={{ color: '#6B5B4F' }}>
-            {capsules.length === 0
-              ? t('dashNoCapsules')
-              : t('dashCountSummary', { pending: pendingCapsules.length, arrived: sentCapsules.length })}
-          </p>
-        </motion.div>
+      {toast && (
+        <div className="fixed left-1/2 top-20 z-50 -translate-x-1/2 rounded-full bg-[#34251D] px-4 py-2 text-sm text-white shadow-xl">
+          {toast}
+        </div>
+      )}
 
-        {/* Stats */}
-        <div className="grid grid-cols-1 gap-6 mb-12 md:grid-cols-3">
+      <main className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
+        <span className="sr-only">{t('dashDeliveryTestError')}</span>
+        <section className="mb-7 flex flex-col gap-4 sm:mb-10 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t('dashTitleLetters')}</p>
+            <h1 className="text-3xl font-bold text-ink sm:text-5xl" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+              {t('dashWillkommen')}
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-light sm:text-base">
+              {capsules.length === 0 ? t('dashNoCapsules') : t('dashCountSummary', { pending: stats.pending, arrived: stats.arrived })}
+            </p>
+          </div>
+          <Link href="/capsule/new" className="w-full sm:w-auto">
+            <Button className="h-12 w-full rounded-2xl px-5 sm:w-auto">
+              <Plus className="h-5 w-5" />
+              {t('dashNewLetter')}
+            </Button>
+          </Link>
+        </section>
+
+        <section className="mb-8 grid grid-cols-3 gap-2 sm:gap-4">
           {[
-            { labelKey: 'dashBalloonDrafts', count: drafts.length, icon: FileText, bg: '#FEF3C7', color: '#D97706', delay: 0.1 },
-            { labelKey: 'dashBalloonPending', count: pendingCapsules.length, icon: Clock, bg: 'rgba(114, 47, 55, 0.1)', color: '#722F37', delay: 0.2 },
-            { labelKey: 'dashBalloonArrived', count: sentCapsules.length, icon: Send, bg: '#BBF7D0', color: '#059669', delay: 0.3 },
-          ].map((stat) => {
+            { label: t('dashBalloonDrafts'), count: stats.drafts, icon: FileText },
+            { label: t('dashBalloonPending'), count: stats.pending, icon: Clock },
+            { label: t('dashBalloonArrived'), count: stats.arrived, icon: Send },
+          ].map(stat => {
             const Icon = stat.icon
             return (
-              <motion.div
-                key={stat.labelKey}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: stat.delay }}
-                whileHover={{ y: -3, scale: 1.01 }}
-                className="p-6 rounded-2xl border transition-shadow hover:shadow-lg cursor-default"
-                style={{ background: '#FFFBF7', borderColor: '#EDE4D8' }}
-              >
-                <div className="flex items-center gap-4">
-                  <div className="flex items-center justify-center w-14 h-14 rounded-xl transition-transform group-hover:scale-110" style={{ background: stat.bg }}>
-                    <Icon className="w-7 h-7" style={{ color: stat.color }} />
-                  </div>
-                  <div>
-                    <motion.p
-                      className="text-3xl font-bold"
-                      style={{ color: '#4A3428' }}
-                      key={stat.count}
-                      initial={{ scale: 1.3 }}
-                      animate={{ scale: 1 }}
-                    >
-                      {stat.count}
-                    </motion.p>
-                    <p className="text-sm" style={{ color: '#6B5B4F' }}>{t(stat.labelKey)}</p>
-                  </div>
-                </div>
-              </motion.div>
+              <div key={stat.label} className="rounded-2xl border border-[#EDE4D8] bg-[#FFFBF7] p-3 sm:p-5">
+                <Icon className="mb-2 h-5 w-5 text-primary sm:h-6 sm:w-6" />
+                <div className="text-2xl font-bold text-ink sm:text-3xl">{stat.count}</div>
+                <div className="mt-1 text-[11px] leading-tight text-ink-light sm:text-sm">{stat.label}</div>
+              </div>
             )
           })}
-        </div>
+        </section>
 
-        {/* Create New */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
-          className="mb-12"
-        >
-          <Link href='/capsule/new' className="group inline-block">
-            <motion.div
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              className="relative overflow-hidden rounded-2xl"
-              style={{
-                background: 'linear-gradient(135deg, #722F37 0%, #8B3A44 50%, #722F37 100%)',
-                boxShadow: '0 4px 20px rgba(114,47,55,0.25)',
-              }}
-            >
-              {/* Animated shimmer */}
-              <motion.div
-                className="absolute inset-0"
-                style={{
-                  background: 'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.1) 50%, transparent 100%)',
-                }}
-                animate={{ x: ['-100%', '100%'] }}
-                transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
-              />
-              <div className="relative flex items-center gap-3 px-8 py-4">
-                <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-white/20">
-                  <Plus className="w-5 h-5 text-white" />
-                </div>
-                <span className="font-semibold text-white text-lg">{t('dashNewLetter')}</span>
-              </div>
-            </motion.div>
-          </Link>
-        </motion.div>
-
-        {/* Capsules List */}
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
-          <h2 className="text-2xl font-bold mb-6" style={{ color: '#4A3428' }}>{t('dashTitleLetters')}</h2>
-
-          {capsules.length === 0 ? (
-            <div className="text-center p-12 rounded-2xl border" style={{ background: '#FFFBF7', borderColor: '#EDE4D8' }}>
-              <div className="w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6" style={{ background: 'linear-gradient(135deg, rgba(114, 47, 55, 0.12), rgba(212, 165, 116, 0.12))' }}>
-                <Calendar className="w-12 h-12" style={{ color: '#722F37' }} />
-              </div>
-              <h3 className="text-2xl font-bold mb-2" style={{ color: '#4A3428', fontFamily: 'Cormorant Garamond, serif' }}>{t('dashEmptyTitle')}</h3>
-              <p className="mb-2 max-w-md mx-auto" style={{ color: '#6B5B4F' }}>{t('dashEmptyText')}</p>
-              <p className="mb-6 text-sm" style={{ color: '#8B7355', fontStyle: 'italic' }}>{t('dashEmptyCta')}</p>
-              <Link href="/capsule/new"><Button>{t('dashFirstLetter')}</Button></Link>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {capsules.map((capsule, index) => (
-                <motion.div key={capsule.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 * index }}>
-
-                  {/* SCHEDULED + locked */}
-                  {capsule.status === 'scheduled' && !isCapsuleOpenable(capsule) && (
-                    <motion.div
-                      whileHover={{ y: -2, boxShadow: '0 8px 25px rgba(0,0,0,0.06)' }}
-                      className="p-6 rounded-2xl border overflow-hidden relative transition-shadow"
-                      style={{ background: 'rgba(255, 255, 255, 0.8)', borderColor: 'rgba(237, 228, 216, 0.6)' }}
-                    >
-                      <div className="absolute inset-0" style={{ background: 'linear-gradient(135deg, rgba(114, 47, 55, 0.03) 0%, transparent 50%, rgba(139, 58, 68, 0.03) 100%)' }} />
-                      {/* Timeline dot */}
-                      <div className="absolute left-0 top-0 bottom-0 w-1 rounded-full" style={{ background: 'linear-gradient(to bottom, #722F37, #D4A574)' }} />
-                      <div className="relative z-10 flex items-start justify-between gap-4 pl-4">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-3 mb-3">
-                            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full border" style={{ background: 'rgba(255, 255, 255, 0.8)', borderColor: 'rgba(237, 228, 216, 0.8)' }}>
-                              <Lock className="w-3.5 h-3.5" style={{ color: '#722F37' }} />
-                              <span className="text-xs font-medium" style={{ color: '#4A3428' }}>{t('dashCapsuleOpen')}{getCountdownText(capsule.delivery_date, locale)}</span>
-                            </div>
-                            <span className="text-xs" style={{ color: '#8B7355' }}>{formatDate(capsule.delivery_date, locale)}</span>
-                          </div>
-                          <h3 className="text-lg font-semibold mb-1" style={{ color: '#4A3428' }}>{capsule.title || t('dashUntitled')}</h3>
-                          <p className="text-sm line-clamp-2" style={{ color: '#6B5B4F' }}>{capsule.content?.replace(/<[^>]*>/g, '').substring(0, 100)}...</p>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          {capsule.status === 'scheduled' && (
-                            <motion.div whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}>
-                              <Button variant="ghost" size="sm" onClick={() => handleTestDelivery(capsule.id)} disabled={testingDelivery === capsule.id}>
-                                <Send className="w-4 h-4" />
-                              </Button>
-                            </motion.div>
-                          )}
-                          <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: 'rgba(255, 255, 255, 0.8)', border: '1px solid rgba(237, 228, 216, 0.8)' }}>
-                            <motion.div
-                              animate={capsule.status === 'scheduled' ? { opacity: [0.6, 1, 0.6] } : {}}
-                              transition={{ duration: 2.5, repeat: Infinity }}
-                            >
-                              <Lock className="w-4 h-4" style={{ color: '#722F37' }} />
-                            </motion.div>
-                          </div>
-                        </div>
+        {capsules.length === 0 ? (
+          <section className="rounded-3xl border border-[#EDE4D8] bg-[#FFFBF7] p-8 text-center sm:p-12">
+            <Calendar className="mx-auto mb-5 h-12 w-12 text-primary" />
+            <h2 className="mb-2 text-3xl font-bold text-ink" style={{ fontFamily: 'Cormorant Garamond, serif' }}>{t('dashEmptyTitle')}</h2>
+            <p className="mx-auto mb-6 max-w-md text-ink-light">{t('dashEmptyText')}</p>
+            <Link href="/capsule/new"><Button>{t('dashFirstLetter')}</Button></Link>
+          </section>
+        ) : (
+          <section className="space-y-4">
+            {capsules.map(capsule => {
+              const openable = isCapsuleOpenable(capsule)
+              const editable = canEditCapsule(capsule)
+              const body = stripContent(capsule.content)
+              return (
+                <article
+                  key={capsule.id}
+                  className={`relative rounded-3xl border bg-[#FFFBF7] p-4 shadow-sm transition sm:p-6 ${
+                    openable ? 'border-emerald-300' : 'border-[#EDE4D8]'
+                  }`}
+                >
+                  <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-3 flex flex-wrap items-center gap-2">
+                        {capsule.status === 'draft' ? (
+                          <Badge variant="warning"><FileText className="h-3 w-3" /> {t('dashBadgeDraft')}</Badge>
+                        ) : openable ? (
+                          <Badge variant="success"><Eye className="h-3 w-3" /> {t('dashBadgeReady')}</Badge>
+                        ) : (
+                          <Badge variant="info"><Lock className="h-3 w-3" /> {t('dashCapsuleOpen')}{getCountdownText(capsule.delivery_date, locale)}</Badge>
+                        )}
+                        <span className="text-xs text-ink-light">{formatDate(capsule.delivery_date, locale)}</span>
+                        {editable && capsule.status === 'scheduled' && (
+                          <span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">10 min edit</span>
+                        )}
                       </div>
-                    </motion.div>
-                  )}
+                      <h2 className="truncate text-xl font-bold text-ink" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                        {capsule.title || t('dashUntitled')}
+                      </h2>
+                      <p className="mt-2 line-clamp-2 text-sm leading-6 text-ink-light">{body || t('dashYourMessage')}</p>
+                    </div>
 
-                  {/* SENT / DELIVERED / openable */}
-                  {(capsule.status === 'sent' || capsule.status === 'delivered' || (capsule.status === 'scheduled' && isCapsuleOpenable(capsule))) && (
-                    <div className="p-6 rounded-2xl border" style={{ background: '#FFFBF7', borderColor: '#10B981' }}>
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-3 mb-2">
-                            <Badge variant="success"><Eye className="w-3 h-3" /> {t('dashBadgeReady')}</Badge>
-                            <span className="text-xs" style={{ color: '#6B5B4F' }}>{formatDate(capsule.delivery_date, locale)}</span>
-                          </div>
-                          <h3 className="text-lg font-semibold mb-1" style={{ color: '#4A3428' }}>{capsule.title || t('dashYourMessage')}</h3>
-                          <p className="text-sm line-clamp-2" style={{ color: '#6B5B4F' }}>{capsule.content?.replace(/<[^>]*>/g, '').substring(0, 100)}...</p>
-                        </div>
+                    <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                      {openable && (
                         <Link href={`/capsule/${capsule.id}`}>
-                          <Button variant="secondary" size="sm"><Eye className="w-4 h-4" /> {t('dashReadBtn')}</Button>
+                          <Button variant="secondary" size="sm"><Eye className="h-4 w-4" /> {t('dashReadBtn')}</Button>
                         </Link>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* DRAFT */}
-                  {capsule.status === 'draft' && (
-                    <div className="p-6 rounded-2xl border" style={{ background: '#FFFBF7', borderColor: '#EDE4D8' }}>
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-3 mb-2">
-                            <Badge variant="warning"><FileText className="w-3 h-3" /> {t('dashBadgeDraft')}</Badge>
+                      )}
+                      {editable && (
+                        <Link href={capsule.status === 'draft' ? `/capsule/new?draft=${capsule.id}` : `/capsule/new?edit=${capsule.id}`}>
+                          <Button variant="ghost" size="sm"><Edit3 className="h-4 w-4" /> <span className="hidden sm:inline">Edit</span></Button>
+                        </Link>
+                      )}
+                      <div className="relative">
+                        <Button variant="ghost" size="sm" onClick={() => setShareOpen(shareOpen === capsule.id ? null : capsule.id)}>
+                          <Share2 className="h-4 w-4" />
+                        </Button>
+                        {shareOpen === capsule.id && (
+                          <div className="absolute right-0 top-10 z-20 w-48 rounded-2xl border border-[#EDE4D8] bg-white p-2 shadow-xl">
+                            <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-parchment" onClick={() => handleShareCapsule(capsule)}>
+                              <Share2 className="h-4 w-4" /> {t('dashShare')}
+                            </button>
+                            <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-parchment" onClick={() => copyCapsuleLink(capsule)}>
+                              <Copy className="h-4 w-4" /> {t('dashCopyLink')}
+                            </button>
+                            <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-parchment" onClick={() => handlePrintCapsule(capsule.id)}>
+                              <Printer className="h-4 w-4" /> {t('dashPrintPdf')}
+                            </button>
                           </div>
-                          <h3 className="text-lg font-semibold mb-1" style={{ color: '#4A3428' }}>{capsule.title || t('dashUntitled')}</h3>
-                          <p className="text-sm" style={{ color: '#6B5B4F' }}>{formatDate(capsule.created_at, locale)}</p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Link href={`/capsule/new?draft=${capsule.id}`}>
-                            <Button variant="ghost" size="sm"><Edit3 className="w-4 h-4" /></Button>
-                          </Link>
-                          <Button variant="ghost" size="sm" onClick={() => setDeleteConfirm(capsule.id)}>
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
+                        )}
                       </div>
+                      <Button variant="ghost" size="sm" onClick={() => setDeleteConfirm(capsule.id)}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
                     </div>
-                  )}
+                  </div>
 
-                  {/* Delete confirmation */}
                   {deleteConfirm === capsule.id && (
-                    <div className="mt-4 p-4 rounded-xl border" style={{ background: '#FEF2F2', borderColor: '#FCA5A5' }}>
-                      <p className="text-sm mb-4" style={{ color: '#991B1B' }}>{t('dashDeleteConfirm')}</p>
-                      <div className="flex gap-2">
+                    <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4">
+                      <p className="mb-3 text-sm text-red-800">{t('dashDeleteConfirm')}</p>
+                      <div className="flex flex-wrap gap-2">
                         <Button variant="secondary" size="sm" onClick={() => setDeleteConfirm(null)}>{t('dashCancelBtn')}</Button>
-                        <Button size="sm" style={{ background: '#DC2626' }} onClick={() => handleDelete(capsule.id)}>
-                          <Trash2 className="w-4 h-4" /> {t('dashDeleteBtn')}
+                        <Button size="sm" className="bg-red-700 hover:bg-red-800" onClick={() => handleDelete(capsule.id)}>
+                          <Trash2 className="h-4 w-4" /> {t('dashDeleteBtn')}
                         </Button>
                       </div>
                     </div>
                   )}
-                </motion.div>
-              ))}
-            </div>
-          )}
-        </motion.div>
+                </article>
+              )
+            })}
+          </section>
+        )}
       </main>
     </div>
   )
