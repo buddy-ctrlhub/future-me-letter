@@ -129,6 +129,10 @@ export default function ImpressumPage() {
       </main>
 
       <footer className="border-t px-6 py-12 text-center" style={{ borderColor: '#EDE4D8', background: '#EDE4D8' }}>
+        <div className="mb-4 flex items-center justify-center gap-6 text-sm" style={{ color: '#6B5B4F' }}>
+          <Link href="/" className="transition-colors hover:opacity-70" style={{ color: '#722F37' }}>{t('back')}</Link>
+          <Link href="/dashboard" className="transition-colors hover:opacity-70" style={{ color: '#722F37' }}>{t('dashboard')}</Link>
+        </div>
         <p className="text-sm" style={{ color: '#6B5B4F' }}>{t('homeFooter')}</p>
       </footer>
     </div>
