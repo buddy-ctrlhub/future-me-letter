@@ -44,7 +44,7 @@ export function TimeKeyRitual({
   deliveryDate,
 }: TimeKeyRitualProps) {
   const { locale, t } = useI18n()
-  const [phase, setPhase] = useState<SealPhase>(mode === 'seal' ? 'insert' : 'stamp')
+  const [phase, setPhase] = useState<SealPhase>(mode === 'seal' ? 'insert' : 'breakWax')
   const [insertProgress, setInsertProgress] = useState(mode === 'seal' ? 0 : 1)
   const [closeProgress, setCloseProgress] = useState(mode === 'seal' ? 0 : 1)
   const [stampProgress, setStampProgress] = useState(mode === 'seal' ? 0 : 1)
@@ -53,6 +53,8 @@ export function TimeKeyRitual({
   const [completed, setCompleted] = useState(false)
   const startYRef = useRef(0)
   const startXRef = useRef(0)
+  const lastWaxXRef = useRef(0)
+  const lastWaxYRef = useRef(0)
   const movedRef = useRef(0)
   const startInsertRef = useRef(insertProgress)
   const startCloseRef = useRef(closeProgress)
@@ -76,13 +78,15 @@ export function TimeKeyRitual({
   const sealReady = phase === 'stamp' && stampProgress < 1
   const sealed = stampProgress >= 1
   const dragLayerActive = (mode === 'unlock' && (phase === 'open' || phase === 'pull')) || phase === 'insert' || phase === 'close'
+  // Unlock: once the flap opens, a sliver of paper rises into view so the user
+  // sees what to pull — but never while the envelope is still sealed.
   const paperTranslate = mode === 'unlock'
-    ? 64 - pullProgress * 114
+    ? 64 - (1 - closeProgress) * 46 - pullProgress * 68
     : -56 + insertProgress * 88
   const paperScale = mode === 'unlock'
     ? 0.95 + pullProgress * 0.05
     : 1 - insertProgress * 0.04
-  const topFlapOpen = mode === 'unlock' ? 1 - closeProgress : 1 - closeProgress
+  const topFlapOpen = 1 - closeProgress
 
   const complete = useCallback(() => {
     if (completed) return
@@ -113,6 +117,9 @@ export function TimeKeyRitual({
 
   const updateWaxScratch = useCallback((nextProgress: number) => {
     const next = clamp(nextProgress)
+    // Sync the ref immediately: pointer events arrive faster than re-renders,
+    // and each move accumulates on top of the latest value.
+    waxScratchRef.current = next
     setWaxScratchProgress(next)
 
     if (next >= 0.98) {
@@ -213,6 +220,8 @@ export function TimeKeyRitual({
     activePointerRef.current = event.pointerId
     startXRef.current = event.clientX
     startYRef.current = event.clientY
+    lastWaxXRef.current = event.clientX
+    lastWaxYRef.current = event.clientY
     movedRef.current = 0
     startScratchRef.current = waxScratchProgress
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -221,11 +230,16 @@ export function TimeKeyRitual({
   const onWaxPointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (activePointerRef.current !== event.pointerId || busy || completed || mode !== 'unlock' || phase !== 'breakWax') return
 
-    const dx = event.clientX - startXRef.current
-    const dy = event.clientY - startYRef.current
-    const distance = Math.sqrt(dx * dx + dy * dy)
-    movedRef.current = Math.max(movedRef.current, distance)
-    updateWaxScratch(startScratchRef.current + distance / 92)
+    // Accumulate the actual path length so natural back-and-forth scrubbing
+    // makes progress. Measuring from the start point made progress collapse
+    // whenever the finger swung back across the seal.
+    const dx = event.clientX - lastWaxXRef.current
+    const dy = event.clientY - lastWaxYRef.current
+    lastWaxXRef.current = event.clientX
+    lastWaxYRef.current = event.clientY
+    const step = Math.sqrt(dx * dx + dy * dy)
+    movedRef.current += step
+    updateWaxScratch(waxScratchRef.current + step / 170)
   }
 
   const onWaxPointerUp = (event: React.PointerEvent<HTMLButtonElement>) => {
@@ -347,7 +361,7 @@ export function TimeKeyRitual({
       />
 
       <div className="relative z-10 grid h-full w-full max-w-5xl grid-rows-[auto_minmax(0,1fr)_auto] items-center justify-items-center gap-3 px-4 py-5 sm:gap-5 sm:px-5 sm:py-8">
-        <header className="flex w-full max-w-3xl items-start justify-between gap-3 sm:gap-4">
+        <header className="relative z-20 flex w-full max-w-3xl items-start justify-between gap-3 sm:gap-4">
           <div className="min-w-0">
             <p className="mb-1 text-[10px] uppercase tracking-[0.16em] text-[#cbbda4] sm:mb-2 sm:text-xs">{t('ritualSealEyebrow')}</p>
             <h2 className="text-2xl font-semibold leading-[1.02] sm:text-5xl">{headline}</h2>
@@ -357,10 +371,15 @@ export function TimeKeyRitual({
           </div>
         </header>
 
+        <div className="grid h-full w-full min-h-0 place-items-center" style={{ containerType: 'size' }}>
         <div
           data-testid="letter-envelope-ritual"
-          className="relative grid aspect-[1.42] w-[min(610px,90vw)] place-items-center sm:aspect-[1.34] sm:w-[min(720px,94vw)]"
+          className="relative isolate grid aspect-[1.42] w-[min(610px,90vw)] place-items-center sm:aspect-[1.34] sm:w-[min(720px,94vw)]"
           style={{
+            // Cap the envelope by the available cell height (container query units)
+            // so it never spills over the headline or the instruction footer.
+            // Browsers without cq units ignore this and keep the class width.
+            width: 'min(610px, 90cqw, 130cqh)',
             ['--insert' as string]: insertProgress,
             ['--close' as string]: closeProgress,
             ['--stamp' as string]: stampProgress,
@@ -379,7 +398,7 @@ export function TimeKeyRitual({
                   transform: `translateY(${paperTranslate}%) scale(${paperScale})`,
                   backgroundImage: 'linear-gradient(90deg, rgba(94,72,43,.08) 1px, transparent 1px), linear-gradient(#f8f0df, #eee0c4)',
                   backgroundSize: '28px 28px, auto',
-                  opacity: mode === 'seal' ? 1 - Math.pow(insertProgress, 1.5) * 0.92 : Math.pow(pullProgress, 0.7),
+                  opacity: mode === 'seal' ? 1 - Math.pow(insertProgress, 1.5) * 0.92 : 0.55 + Math.pow(pullProgress, 0.7) * 0.45,
                 }}
               >
                 <p className="mb-4 truncate font-serif text-lg text-[#3a2b1f] sm:text-xl">{t('ritualLetterGreeting')}</p>
@@ -459,8 +478,15 @@ export function TimeKeyRitual({
                   className="absolute left-1/2 top-[18%] z-[30] h-28 w-20 -translate-x-1/2 pointer-events-none"
                   initial={{ y: -32, opacity: 0, scale: 0.96 }}
                   animate={{ y: [0, 10, 0], opacity: 1, scale: 1 }}
-                  exit={{ y: -34, opacity: 0 }}
-                  transition={{ duration: 0.9, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' }}
+                  exit={{ y: -34, opacity: 0, transition: { duration: 0.3, ease: 'easeOut' } }}
+                  transition={{
+                    // Repeat only the hover bob — an unbounded repeat on the shared
+                    // transition keeps the exit animation alive forever, so the stamp
+                    // tool never unmounts after sealing.
+                    y: { duration: 0.9, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' },
+                    opacity: { duration: 0.4 },
+                    scale: { duration: 0.4 },
+                  }}
                 >
                   <div className="mx-auto h-16 w-7 rounded-t-full rounded-b-lg bg-gradient-to-r from-[#6f4722] via-[#c18b45] to-[#5b3718] shadow-inner" />
                   <div className="grid h-10 w-20 place-items-center rounded-b-2xl rounded-t-lg bg-gradient-to-br from-[#f2cc78] to-[#9a6426] font-serif text-sm font-bold text-[#462108]/80 shadow-xl">
@@ -515,13 +541,14 @@ export function TimeKeyRitual({
             />
           </div>
         </div>
+        </div>
 
-        <footer className="grid w-full max-w-3xl justify-items-center gap-4 text-center">
+        <footer className="relative z-20 grid w-full max-w-3xl justify-items-center gap-4 text-center">
           <div className="h-1.5 w-[min(520px,88vw)] overflow-hidden rounded-full bg-white/20">
             <div
               className="h-full rounded-full bg-gradient-to-r from-[#ead8b6] to-[#b72736]"
               style={{
-                width: `${mode === 'seal' ? ((insertProgress + closeProgress + stampProgress) / 3) * 100 : ((1 - stampProgress) + (1 - closeProgress) + pullProgress) / 3 * 100}%`,
+                width: `${mode === 'seal' ? ((insertProgress + closeProgress + stampProgress) / 3) * 100 : ((waxScratchProgress + (1 - closeProgress) + pullProgress) / 3) * 100}%`,
               }}
             />
           </div>

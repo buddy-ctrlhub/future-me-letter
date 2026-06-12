@@ -2,12 +2,19 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { sendCapsuleDeliveredEmail } from '@/lib/email-templates'
 
-// Trigger delivery for a specific capsule (or all pending)
+// Admin/debug endpoint: trigger delivery for a specific capsule (or all pending).
 // GET /api/trigger-delivery?capsule_id=xxx
+// Requires the same bearer secret as the cron — without it anyone could
+// force-deliver other people's capsules ahead of their date.
 
 export async function GET(request: NextRequest) {
+  const authHeader = request.headers.get('authorization')
+  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
   const capsuleId = request.nextUrl.searchParams.get('capsule_id')
-  
+
   try {
     const supabase = createAdminClient()
     const results: any = { delivered: [], failed: [], errors: [] }

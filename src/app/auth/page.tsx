@@ -14,7 +14,7 @@ import { useI18n } from '@/lib/i18n'
 
 export default function AuthPage() {
   const router = useRouter()
-  const { t, dir } = useI18n()
+  const { t, dir, locale } = useI18n()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -45,6 +45,12 @@ export default function AuthPage() {
       return t('authErrorCredentials')
     }
 
+    // Provider/internal errors (e.g. "invalid api key") are useless and
+    // confusing for users — map them to the generic send error.
+    if (lower.includes('invalid api key') || lower.includes('api key') || lower.includes('internal server')) {
+      return t('authSendError')
+    }
+
     return message
   }
 
@@ -69,10 +75,10 @@ export default function AuthPage() {
       const res = await fetch('/api/auth/send-magic-link', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim() }),
+        body: JSON.stringify({ email: email.trim(), language: locale }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Fehler beim Senden')
+      if (!res.ok) throw new Error(data.error || t('authSendError'))
       setSent(true)
     } catch (err: any) {
       setError(getFriendlyAuthError(err.message))

@@ -3,20 +3,34 @@ import './globals.css'
 import { ToastProvider } from '@/components/Toast'
 import { CommandPalette } from '@/components/CommandPalette'
 import { CookieConsent } from '@/components/CookieConsent'
+import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { I18nProvider } from '@/lib/i18n'
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://www.messagefutureme.xyz'),
   title: 'Message Future Me | Briefe an dein späteres Ich',
-  description: 'Schreibe heute einen Brief an dein zukünftiges Ich. Empfange ihn per E-Mail an einem Tag, den du selbst wählst. Kostenlos, sicher, persönlich.',
-  keywords: ['Brief an mich selbst', 'Zukunft', 'Erinnerung', 'Persönlich', 'Email'],
-  authors: [{ name: 'Alaa', url: 'https://messagefuture.me' }],
+  description: 'Schreibe heute einen Brief an dein zukünftiges Ich. Letters to your future self, delivered by email on the day you choose. رسالة إلى نفسي في المستقبل. Kostenlos, sicher, persönlich.',
+  keywords: [
+    'Brief an mich selbst',
+    'Zukunft',
+    'Erinnerung',
+    'Persönlich',
+    'Email',
+    'letter to my future self',
+    'time capsule',
+    'رسالة إلى نفسي في المستقبل',
+  ],
+  authors: [{ name: 'Alaa', url: 'https://www.messagefutureme.xyz' }],
   creator: 'Alaa',
   publisher: 'Alaa',
   openGraph: {
     title: 'Message Future Me | Briefe an dein späteres Ich',
-    description: 'Schreibe heute einen Brief an dein zukünftiges Ich.',
+    description: 'Schreibe heute einen Brief an dein zukünftiges Ich. Letters to your future self.',
     type: 'website',
+    url: 'https://www.messagefutureme.xyz',
     locale: 'de_DE',
+    alternateLocale: ['en_US', 'ar_SA'],
+    siteName: 'Message Future Me',
   },
   icons: {
     icon: '/favicon.svg',
@@ -43,6 +57,7 @@ export default function RootLayout({
           <ToastProvider>
             <CommandPalette />
             <CookieConsent />
+            <LanguageSwitcher />
             {children}
           </ToastProvider>
         </I18nProvider>

@@ -39,16 +39,12 @@ await page.reload({ waitUntil: 'networkidle' })
 await page.getByTestId('letter-title').fill('E2E Zukunftsbrief')
 await page.getByTestId('letter-content').fill('Hey späteres Ich, dieser Brief wurde im echten Browser geschrieben.')
 
-const tomorrow = new Date()
-tomorrow.setDate(tomorrow.getDate() + 7)
-const isoDate = tomorrow.toISOString().slice(0, 10)
-await page.locator('#delivery-date').fill(isoDate)
+// Pick a delivery date via the calendar: jump to next month, take the first selectable day.
+await page.getByTestId('calendar-next-month').click()
+await page.locator('[data-testid="calendar-day"]:not([disabled])').first().click()
 
-await page.getByText('Fotos & Videos hochladen').waitFor({ state: 'visible', timeout: 10_000 })
-const fileChooserPromise = page.waitForEvent('filechooser')
-await page.getByText('Fotos & Videos hochladen').click()
-const fileChooser = await fileChooserPromise
-await fileChooser.setFiles(uploadPath)
+await page.locator('label[for="media-upload"]').waitFor({ state: 'visible', timeout: 10_000 })
+await page.getByTestId('media-upload').setInputFiles(uploadPath)
 await page.locator('[data-testid="media-preview"]').first().waitFor({ state: 'visible', timeout: 10_000 })
 assert.equal(await page.locator('[data-testid="media-preview"]').count(), 1, 'media preview should appear after upload')
 
@@ -59,7 +55,7 @@ await page.getByTestId('voice-record-toggle').click()
 await page.getByTestId('voice-save').click()
 await expectVisibleText(page, 'voice-memo')
 
-await page.getByText('Vorschau anzeigen').click()
+await page.getByTestId('preview-toggle').click()
 await page.locator('#preview-section').waitFor({ state: 'attached', timeout: 10_000 })
 
 await page.screenshot({ path: path.join(testDir, 'editor-flow-e2e.png'), fullPage: true })

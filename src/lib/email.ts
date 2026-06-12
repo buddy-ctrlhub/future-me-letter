@@ -16,132 +16,139 @@ interface SendCapsuleEmailParams {
   language?: 'de' | 'en' | 'ar'
 }
 
+// The delivery email deliberately does NOT contain the letter itself.
+// The letter stays sealed until the reader opens it in the app — that
+// unlock ritual is the heart of the product.
 export async function sendCapsuleEmail({
   capsule,
   recipientEmail,
   language = 'de'
 }: SendCapsuleEmailParams): Promise<{ success: boolean; error?: string }> {
-  // Strip HTML for plain text
-  const plainContent = capsule.content.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ')
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.messagefutureme.xyz'
+  const capsuleUrl = `${appUrl}/capsule/${capsule.id}`
+  const dir = language === 'ar' ? 'rtl' : 'ltr'
+  const fontStack = "Georgia, 'Noto Naskh Arabic', 'Times New Roman', serif"
 
   const translations = {
     de: {
-      subject: capsule.title ? `Deine Nachricht: ${capsule.title}` : 'Eine Nachricht von deinem vergangenen Ich',
-      preview: 'Ein Brief von deinem früheren Ich ist angekommen.',
+      subject: 'Dein Brief ist angekommen',
       headline: 'Dein Brief ist angekommen',
-      intro: 'Vor einiger Zeit hast du dir selbst geschrieben. Heute ist der Tag, an dem du den Brief lesen darfst.',
-      fromPast: 'Das schreibt dein vergangenes Ich:',
+      intro: 'Vor einiger Zeit hast du dir selbst geschrieben. Heute ist der Tag, an dem du den Brief öffnen darfst.',
+      protectedNote: 'Der Inhalt bleibt geschützt, bis du das Siegel in der App brichst.',
+      openButton: 'Brief öffnen',
       footer: 'Diese E-Mail wurde dir von Message Future Me geschickt.',
-      openButton: 'Brief lesen'
+      quote: '„Ein Brief aus der Vergangenheit, geschrieben von dir, für dich."',
     },
     en: {
-      subject: capsule.title ? `Your message: ${capsule.title}` : 'A message from your past self',
-      preview: 'A time capsule has been opened for you!',
-      headline: 'Your message has arrived',
-      intro: 'Some time ago you wrote a message to yourself. Today is the day you can read it.',
-      fromPast: 'Your past self writes:',
+      subject: 'Your letter has arrived',
+      headline: 'Your letter has arrived',
+      intro: 'Some time ago you wrote a letter to yourself. Today is the day you may open it.',
+      protectedNote: 'The contents stay protected until you break the seal in the app.',
+      openButton: 'Open the letter',
       footer: 'This email was sent by Message Future Me.',
-      openButton: 'Read message'
+      quote: '"A letter from the past, written by you, for you."',
     },
     ar: {
-      subject: capsule.title ? `رسالتك: ${capsule.title}` : 'رسالة من نفسك السابقة',
-      preview: 'وصلت رسالة من نفسك السابقة.',
+      subject: 'وصلت رسالتك',
       headline: 'وصلت رسالتك',
-      intro: 'قبل فترة كتبت رسالة لنفسك. اليوم تستطيع قراءتها.',
-      fromPast: 'هذا ما كتبته نفسك السابقة:',
+      intro: 'قبل فترة كتبت رسالة لنفسك. اليوم هو اليوم الذي يمكنك فيه فتحها.',
+      protectedNote: 'يبقى المحتوى محفوظاً حتى تكسر الختم داخل التطبيق.',
+      openButton: 'افتح الرسالة',
       footer: 'تم إرسال هذه الرسالة من Message Future Me.',
-      openButton: 'اقرأ الرسالة'
+      quote: '«رسالة من الماضي، كتبتها أنت، من أجلك.»',
     }
   }
 
   const t = translations[language]
+  const text = [
+    t.headline,
+    '',
+    t.intro,
+    capsule.title ? `„${capsule.title}"` : '',
+    t.protectedNote,
+    '',
+    `${t.openButton}: ${capsuleUrl}`,
+  ].filter(Boolean).join('\n')
 
   try {
-    const { data, error } = await getResend().emails.send({
+    const { error } = await getResend().emails.send({
       from: 'Message Future Me <noreply@contact.messagefutureme.xyz>',
       to: recipientEmail,
-      subject: t.subject,
+      subject: capsule.title ? `${t.subject}: ${capsule.title}` : t.subject,
+      text,
       html: `
 <!DOCTYPE html>
-<html lang="${language}" dir="${language === 'ar' ? 'rtl' : 'ltr'}">
+<html lang="${language}" dir="${dir}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${t.subject}</title>
 </head>
-<body style="margin: 0; padding: 0; font-family: Georgia, 'Times New Roman', serif; background-color: #FDF8F3; direction: ${language === 'ar' ? 'rtl' : 'ltr'};">
-  
-  <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #FDF8F3; padding: 40px 20px;">
+<body style="margin: 0; padding: 0; font-family: ${fontStack}; background-color: #F3EBDF; direction: ${dir};">
+
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background-color: #F3EBDF; padding: 48px 16px;">
     <tr>
       <td align="center">
-        <table width="600" cellpadding="0" cellspacing="0" style="background-color: #FFFBF7; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.1);">
-          
-          <!-- Header -->
+        <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width: 560px; background-color: #FFFBF7; border-radius: 22px; overflow: hidden; box-shadow: 0 18px 44px rgba(74, 52, 40, 0.16);">
+
           <tr>
             <td style="background: linear-gradient(135deg, #722F37 0%, #8B3A44 100%); padding: 40px 30px; text-align: center;">
-              <h1 style="margin: 0; color: #FFFFFF; font-size: 28px; font-weight: bold;">
+              <h1 style="margin: 0; color: #FFFFFF; font-size: 28px; font-weight: bold; font-family: ${fontStack};">
                 Message Future Me
               </h1>
             </td>
           </tr>
-          
-          <!-- Content -->
+
           <tr>
-            <td style="padding: 40px 30px;">
-              
-              <!-- Headline -->
-              <h2 style="margin: 0 0 20px 0; color: #4A3428; font-size: 24px; text-align: center; font-family: Georgia, serif;">
+            <td style="padding: 44px 36px;">
+              <h2 style="margin: 0 0 20px 0; color: #4A3428; font-size: 24px; text-align: center; font-family: ${fontStack};">
                 ${t.headline}
               </h2>
-              
-              <!-- Gold Line -->
+
               <div style="width: 60px; height: 3px; background-color: #D4A574; margin: 0 auto 30px; border-radius: 2px;"></div>
-              
-              <!-- Intro -->
-              <p style="margin: 0 0 30px 0; color: #6B5B4F; font-size: 16px; line-height: 1.6; text-align: center;">
+
+              <p style="margin: 0 0 24px 0; color: #6B5B4F; font-size: 16px; line-height: 1.65; text-align: center;">
                 ${t.intro}
               </p>
-              
-              <!-- Letter Card -->
-              <div style="background-color: #FFFDF9; border: 1px solid #EDE4D8; border-radius: 12px; padding: 30px; margin: 0 0 30px 0;">
-                
-                ${capsule.title ? `
-                <h3 style="margin: 0 0 20px 0; color: #4A3428; font-size: 20px; font-family: Georgia, serif;">
-                  ${capsule.title}
-                </h3>
-                ` : ''}
-                
-                <p style="margin: 0; color: #4A3428; font-size: 16px; line-height: 1.8; font-family: Georgia, serif; white-space: pre-wrap;">
-                  ${plainContent}
-                </p>
-                
-              </div>
-              
-              <!-- Footer Note -->
-              <p style="margin: 0; color: #8B7355; font-size: 14px; text-align: center; font-style: italic;">
-                „Ein Brief aus der Vergangenheit, geschrieben von dir, für dich."
+
+              ${capsule.title ? `
+              <p style="margin: 0 0 24px 0; color: #4A3428; font-size: 19px; line-height: 1.5; text-align: center; font-family: ${fontStack}; font-weight: bold;">
+                „${capsule.title}"
               </p>
-              
+              ` : ''}
+
+              <p style="margin: 0 0 32px 0; color: #8B7355; font-size: 14px; line-height: 1.6; text-align: center; font-style: italic;">
+                ${t.protectedNote}
+              </p>
+
+              <p style="margin: 0 0 32px 0; text-align: center;">
+                <a href="${capsuleUrl}" style="display: inline-block; padding: 16px 44px; background: linear-gradient(135deg, #722F37 0%, #8B3A44 100%); color: #FFFFFF; text-decoration: none; border-radius: 14px; font-size: 17px; font-weight: 600; font-family: Arial, 'Noto Naskh Arabic', sans-serif;">
+                  ${t.openButton}
+                </a>
+              </p>
+
+              <p style="margin: 0; color: #8B7355; font-size: 14px; text-align: center; font-style: italic;">
+                ${t.quote}
+              </p>
             </td>
           </tr>
-          
-          <!-- Footer -->
+
           <tr>
             <td style="background-color: #EDE4D8; padding: 20px 30px; text-align: center;">
               <p style="margin: 0; color: #6B5B4F; font-size: 12px;">
                 ${t.footer}
               </p>
               <p style="margin: 10px 0 0 0; color: #8B7355; font-size: 11px;">
-                <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://messagefuture.me'}" style="color: #722F37;">MessageFuture.Me</a>
+                <a href="${appUrl}" style="color: #722F37;">messagefutureme.xyz</a>
               </p>
             </td>
           </tr>
-          
+
         </table>
       </td>
     </tr>
   </table>
-  
+
 </body>
 </html>
       `

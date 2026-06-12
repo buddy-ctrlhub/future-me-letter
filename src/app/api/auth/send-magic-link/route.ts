@@ -2,62 +2,137 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Resend } from 'resend'
 import { generateMagicToken } from '@/lib/auth/magic-link'
 
-const resend = new Resend(process.env.RESEND_API_KEY || 're_LM1HL4Qd_LxsjpCHtw2Ca1M8sJ6Wd6QKm')
+type MailLanguage = 'de' | 'en' | 'ar'
+
+// User-facing errors stay generic: provider messages (API keys, quotas, ...)
+// must never reach the browser.
+const publicErrors: Record<MailLanguage, { invalidEmail: string; sendFailed: string }> = {
+  de: {
+    invalidEmail: 'Bitte gib eine gültige E-Mail-Adresse ein.',
+    sendFailed: 'Die E-Mail konnte gerade nicht gesendet werden. Versuch es in einer Minute noch einmal.',
+  },
+  en: {
+    invalidEmail: 'Please enter a valid email address.',
+    sendFailed: 'The email could not be sent right now. Please try again in a minute.',
+  },
+  ar: {
+    invalidEmail: 'يرجى إدخال بريد إلكتروني صحيح.',
+    sendFailed: 'تعذر إرسال البريد الآن. حاول مرة أخرى بعد دقيقة.',
+  },
+}
+
+const copy: Record<MailLanguage, {
+  subject: string
+  intro: string
+  button: string
+  expiry: string
+  ignore: string
+  footer: string
+}> = {
+  de: {
+    subject: 'Dein Zugang zu Message Future Me',
+    intro: 'Klicke auf den Button, um dich anzumelden und deine Briefe zu lesen.',
+    button: 'Zu meinen Briefen',
+    expiry: 'Dieser Link ist 1 Stunde gültig.',
+    ignore: 'Wenn du diese E-Mail nicht angefordert hast, kannst du sie einfach ignorieren.',
+    footer: 'Von Alaa. Für dich. Und dein späteres Ich.',
+  },
+  en: {
+    subject: 'Your access to Message Future Me',
+    intro: 'Click the button to sign in and read your letters.',
+    button: 'Open my letters',
+    expiry: 'This link is valid for 1 hour.',
+    ignore: 'If you did not request this email, you can safely ignore it.',
+    footer: 'From Alaa. For you. And your future self.',
+  },
+  ar: {
+    subject: 'دخولك إلى Message Future Me',
+    intro: 'اضغط على الزر لتسجيل الدخول وقراءة رسائلك.',
+    button: 'افتح رسائلي',
+    expiry: 'هذا الرابط صالح لمدة ساعة واحدة.',
+    ignore: 'إذا لم تطلب هذه الرسالة، يمكنك تجاهلها بأمان.',
+    footer: 'من علاء. لك. ولنفسك في المستقبل.',
+  },
+}
+
+function loginEmailHtml(magicLink: string, language: MailLanguage) {
+  const c = copy[language]
+  const dir = language === 'ar' ? 'rtl' : 'ltr'
+  const fontStack = "Georgia,'Noto Naskh Arabic','Times New Roman',serif"
+
+  return `<!DOCTYPE html>
+<html lang="${language}" dir="${dir}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#F3EBDF;font-family:${fontStack}">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+    <tr>
+      <td align="center" style="padding:48px 16px">
+        <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width:560px;background:#FFFBF7;border-radius:22px;border:1px solid #EDE4D8;box-shadow:0 18px 44px rgba(74,52,40,0.16)">
+          <tr>
+            <td align="center" style="padding:52px 36px 36px">
+              <div style="width:64px;height:64px;border-radius:18px;background:linear-gradient(135deg,#722F37,#8B3A44);margin:0 auto 24px;line-height:64px;text-align:center">
+                <span style="font-size:30px;line-height:64px">&#9993;</span>
+              </div>
+              <h1 style="color:#4A3428;font-size:25px;font-weight:700;margin:0 0 10px;font-family:${fontStack}">Message Future Me</h1>
+              <p style="color:#6B5B4F;font-size:16px;line-height:1.65;margin:0 0 32px">${c.intro}</p>
+              <a href="${magicLink}" style="display:inline-block;padding:15px 44px;background:linear-gradient(135deg,#722F37,#8B3A44);color:#ffffff;text-decoration:none;border-radius:14px;font-size:16px;font-weight:600;font-family:Arial,'Noto Naskh Arabic',sans-serif">${c.button}</a>
+              <p style="color:#8B7355;font-size:13px;margin:26px 0 0;font-style:italic">${c.expiry}</p>
+              <p style="color:#A89580;font-size:12px;margin:10px 0 0">${c.ignore}</p>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:24px 36px;border-top:1px solid #EDE4D8">
+              <p style="color:#8B7355;font-size:12px;margin:0">${c.footer}</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`
+}
 
 export async function POST(request: NextRequest) {
+  let language: MailLanguage = 'de'
+
   try {
-    const { email } = await request.json()
+    const body = await request.json()
+    const email = body?.email
+    if (body?.language === 'en' || body?.language === 'ar') {
+      language = body.language
+    }
+
     if (!email || typeof email !== 'string' || !email.includes('@')) {
-      return NextResponse.json({ error: 'Invalid email' }, { status: 400 })
+      return NextResponse.json({ error: publicErrors[language].invalidEmail }, { status: 400 })
+    }
+
+    const apiKey = process.env.RESEND_API_KEY
+    if (!apiKey) {
+      console.error('Send magic link error: RESEND_API_KEY is not configured')
+      return NextResponse.json({ error: publicErrors[language].sendFailed }, { status: 500 })
     }
 
     const token = generateMagicToken(email)
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.messagefutureme.xyz'
     const magicLink = `${appUrl}/auth/magic?token=${encodeURIComponent(token)}`
 
-    const html = `
-      <!DOCTYPE html>
-      <html>
-      <head><meta charset="utf-8"></head>
-      <body style="margin:0;padding:0;background:#FDF8F3;font-family:Georgia,serif">
-        <table width="100%" cellpadding="0" cellspacing="0">
-          <tr>
-            <td align="center" style="padding:40px 16px">
-              <table width="480" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFBF7;border-radius:24px;border:1px solid #EDE4D8">
-                <tr>
-                  <td align="center" style="padding:48px 32px 32px">
-                    <div style="width:64px;height:64px;border-radius:16px;background:linear-gradient(135deg,#722F37,#8B3A44);display:flex;align-items:center;justify-content:center;margin:0 auto 24px">
-                      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                    </div>
-                    <h1 style="color:#4A3428;font-size:24px;font-weight:700;margin:0 0 8px;font-family:Georgia,serif">Message Future Me</h1>
-                    <p style="color:#6B5B4F;font-size:16px;line-height:1.6;margin:0 0 32px">Klicke auf den Button, um dich anzumelden und deine Briefe zu lesen.</p>
-                    <a href="${magicLink}" style="display:inline-block;padding:14px 40px;background:linear-gradient(135deg,#722F37,#8B3A44);color:#fff;text-decoration:none;border-radius:14px;font-size:16px;font-weight:600;font-family:Arial,sans-serif">Zu meinen Briefen</a>
-                    <p style="color:#8B7355;font-size:13px;margin:24px 0 0;font-style:italic">Dieser Link ist 1 Stunde gültig.</p>
-                  </td>
-                </tr>
-                <tr>
-                  <td align="center" style="padding:24px 32px;border-top:1px solid #EDE4D8">
-                    <p style="color:#8B7355;font-size:12px;margin:0">Von Alaa. Für dich. Und dein späteres Ich.</p>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-      </body>
-      </html>
-    `
-
-    await resend.emails.send({
+    const resend = new Resend(apiKey)
+    const { error } = await resend.emails.send({
       from: 'Message Future Me <noreply@contact.messagefutureme.xyz>',
       to: email,
-      subject: 'Dein Login-Link ist bereit ✨',
-      html,
+      subject: copy[language].subject,
+      html: loginEmailHtml(magicLink, language),
     })
 
+    if (error) {
+      console.error('Send magic link error:', error)
+      return NextResponse.json({ error: publicErrors[language].sendFailed }, { status: 500 })
+    }
+
     return NextResponse.json({ success: true })
-  } catch (error: any) {
+  } catch (error) {
     console.error('Send magic link error:', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: publicErrors[language].sendFailed }, { status: 500 })
   }
 }

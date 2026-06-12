@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { ArrowLeft, ChevronDown, Feather } from 'lucide-react'
+import { BrandLogo } from '@/components/BrandLogo'
 import { useI18n } from '@/lib/i18n'
 
 const faqItems = [
@@ -24,11 +25,12 @@ export default function FAQPage() {
   return (
     <div className="min-h-screen" style={{ background: '#FDF8F3' }}>
       <header className="sticky top-0 z-50 border-b backdrop-blur-md" style={{ background: 'rgba(255, 251, 247, 0.9)', borderColor: '#EDE4D8' }}>
-        <div className="max-w-3xl mx-auto px-6 py-4">
+        <div className="max-w-3xl mx-auto px-6 py-4 flex items-center justify-between">
           <Link href="/" className="inline-flex items-center gap-2 transition-opacity hover:opacity-70" style={{ color: '#6B5B4F' }}>
             <ArrowLeft className="w-5 h-5" />
             <span className="text-sm font-medium">{t('backToHome')}</span>
           </Link>
+          <BrandLogo size="sm" />
         </div>
       </header>
 

@@ -23,6 +23,7 @@ export default function CapsuleViewPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { t, dir, locale } = useI18n()
+  const isPrintMode = searchParams.get('print') === '1'
   const [capsule, setCapsule] = useState<Capsule | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -63,6 +64,10 @@ export default function CapsuleViewPage() {
         }
 
         setCapsule(data)
+        if (isPrintMode) {
+          setIsSealBreaking(true)
+          setIsContentVisible(true)
+        }
       } catch (err) {
         console.error('Error:', err)
         setError(t('openMissing'))
@@ -72,7 +77,14 @@ export default function CapsuleViewPage() {
     }
 
     fetchCapsule()
-  }, [id, locale, supabase, router, searchParams, t])
+  }, [id, locale, supabase, router, searchParams, t, isPrintMode])
+
+  useEffect(() => {
+    if (isPrintMode && isContentVisible) {
+      const timer = window.setTimeout(() => window.print(), 400)
+      return () => window.clearTimeout(timer)
+    }
+  }, [isPrintMode, isContentVisible])
 
   const handleSealBreak = useCallback(() => {
     // Stille nach dem Bruch — der Moment der Wahrheit
@@ -252,7 +264,7 @@ export default function CapsuleViewPage() {
 
             {/* Opening Ritual — zieh den Brief aus dem Umschlag */}
             <AnimatePresence>
-              {!isSealBreaking && (
+              {!isSealBreaking && !isPrintMode && (
                 <motion.div
                   key="ritual-container"
                   initial={{ opacity: 0 }}
@@ -279,7 +291,7 @@ export default function CapsuleViewPage() {
                     duration: 1.5,
                     ease: [0.25, 0.46, 0.45, 0.94]
                   }}
-                  className="relative"
+                  className="relative mfm-print-letter-content"
                 >
                   {/* Shadow */}
                   <div
@@ -316,7 +328,7 @@ export default function CapsuleViewPage() {
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       transition={{ delay: 0.6, duration: 1.2 }}
-                      className="whitespace-pre-wrap text-lg leading-8"
+                      className="mfm-print-letter-content whitespace-pre-wrap text-lg leading-8"
                       style={{ color: '#1C1917', fontFamily: "'Courier Prime', 'Courier New', monospace" }}
                     >
                       {capsule.content}
@@ -337,7 +349,7 @@ export default function CapsuleViewPage() {
                               <img
                                 key={i}
                                 src={url}
-                                alt={`Bild ${i + 1}`}
+                                alt={t('openImageAlt', { index: i + 1 })}
                                 className="rounded-xl w-full h-48 object-cover"
                                 style={{ border: '1px solid rgba(28, 25, 23, 0.1)' }}
                               />

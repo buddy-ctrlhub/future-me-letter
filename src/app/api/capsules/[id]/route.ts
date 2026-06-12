@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { updateCapsuleSchema } from '@/lib/schemas'
 
-// Helper to check if capsule is locked
-function isLocked(lockDate: string): boolean {
-  return new Date(lockDate) < new Date()
+function isSealedEditWindowClosed(capsule: any): boolean {
+  if (capsule.status !== 'scheduled') return false
+  const sealedAt = new Date(capsule.scheduled_at || capsule.updated_at || capsule.created_at).getTime()
+  return !Number.isFinite(sealedAt) || Date.now() - sealedAt > 10 * 60 * 1000
 }
 
 // GET /api/capsules/[id] - Get a single capsule
@@ -102,19 +103,17 @@ export async function PUT(
       throw fetchError
     }
 
-    // Check if editing is locked
-    if (isLocked(existingCapsule.lock_edit_at)) {
+    if (existingCapsule.status !== 'draft' && existingCapsule.status !== 'scheduled') {
       return NextResponse.json(
         { error: 'Bearbeiten ist nicht mehr möglich' },
         { status: 403 }
       )
     }
 
-    // Check if capsule is still a draft
-    if (existingCapsule.status !== 'draft') {
+    if (isSealedEditWindowClosed(existingCapsule)) {
       return NextResponse.json(
-        { error: 'Nur Entwürfe können bearbeitet werden' },
-        { status: 400 }
+        { error: 'Das 10-Minuten-Fenster zum Bearbeiten ist abgelaufen' },
+        { status: 403 }
       )
     }
 
@@ -178,14 +177,6 @@ export async function DELETE(
         )
       }
       throw fetchError
-    }
-
-    // Check if deletion is locked
-    if (isLocked(existingCapsule.lock_delete_at)) {
-      return NextResponse.json(
-        { error: 'Löschen ist nicht mehr möglich' },
-        { status: 403 }
-      )
     }
 
     // Delete capsule

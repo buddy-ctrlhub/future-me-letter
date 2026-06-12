@@ -7,18 +7,25 @@ import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { CheckCircle2, XCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { useI18n } from '@/lib/i18n'
 
 function MagicLinkHandler() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const { t, locale, setLocale } = useI18n()
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading')
   const [errorMsg, setErrorMsg] = useState('')
 
   useEffect(() => {
     const token = searchParams.get('token')
+    const language = searchParams.get('language') || searchParams.get('lang')
+    if ((language === 'de' || language === 'en' || language === 'ar') && locale !== language) {
+      setLocale(language)
+      return
+    }
     if (!token) {
       setStatus('error')
-      setErrorMsg('Kein Token gefunden.')
+      setErrorMsg(t('magicMissingToken'))
       return
     }
 
@@ -46,14 +53,14 @@ function MagicLinkHandler() {
           setTimeout(() => { window.location.replace('/dashboard') }, 500)
         } else {
           setStatus('error')
-          setErrorMsg(data.error || 'Link ungültig oder abgelaufen.')
+          setErrorMsg(data.error || t('magicExpired'))
         }
       })
       .catch(() => {
         setStatus('error')
-        setErrorMsg('Verbindungsfehler.')
+        setErrorMsg(t('magicNetworkError'))
       })
-  }, [searchParams, router])
+  }, [searchParams, router, locale, setLocale, t])
 
   return (
     <motion.div
@@ -65,7 +72,7 @@ function MagicLinkHandler() {
         <>
           <div className="w-16 h-16 border-4 rounded-full animate-spin mx-auto mb-6" style={{ borderColor: '#F5EDE4', borderTopColor: '#722F37' }} />
           <h1 className="text-2xl font-bold mb-2" style={{ fontFamily: "'Cormorant Garamond', serif", color: '#4A3428' }}>
-            Du wirst angemeldet...
+            {t('magicLoadingTitle')}
           </h1>
         </>
       )}
@@ -75,9 +82,9 @@ function MagicLinkHandler() {
             <CheckCircle2 className="w-10 h-10" style={{ color: '#059669' }} />
           </div>
           <h1 className="text-2xl font-bold mb-2" style={{ fontFamily: "'Cormorant Garamond', serif", color: '#4A3428' }}>
-            Erfolgreich!
+            {t('magicSuccessTitle')}
           </h1>
-          <p style={{ color: '#6B5B4F' }}>Du wirst weitergeleitet...</p>
+          <p style={{ color: '#6B5B4F' }}>{t('magicSuccessText')}</p>
         </>
       )}
       {status === 'error' && (
@@ -86,11 +93,11 @@ function MagicLinkHandler() {
             <XCircle className="w-10 h-10" style={{ color: '#DC2626' }} />
           </div>
           <h1 className="text-2xl font-bold mb-2" style={{ fontFamily: "'Cormorant Garamond', serif", color: '#4A3428' }}>
-            Link ungültig
+            {t('magicInvalidTitle')}
           </h1>
           <p className="mb-6" style={{ color: '#6B5B4F' }}>{errorMsg}</p>
           <Link href="/auth" className="inline-block px-6 py-3 rounded-xl text-white font-semibold" style={{ background: '#722F37' }}>
-            Zum Login
+            {t('magicLoginButton')}
           </Link>
         </>
       )}

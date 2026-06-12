@@ -4,8 +4,15 @@ import { createServerClient } from '@supabase/ssr'
 import { deriveMagicPassword, parseMagicToken } from '@/lib/auth/magic-link'
 import { createAdminClient } from '@/lib/supabase/admin'
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://mspdbqsrzgncrmbtzjse.supabase.co'
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_cNzBmL1jQwbUNSODEkunYw_PHswSatR'
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+
+// Only these messages ever reach the browser — internal auth reasons stay in the logs.
+const publicVerifyErrors = {
+  missingToken: 'Token fehlt',
+  invalidToken: 'Ungültiger oder abgelaufener Link',
+  failed: 'Anmeldung fehlgeschlagen. Fordere einen neuen Link an.',
+} as const
 
 async function respondWithSession(request: NextRequest, session: any) {
   const response = NextResponse.json({
@@ -40,12 +47,12 @@ export async function POST(request: NextRequest) {
   try {
     const { token } = await request.json()
     if (!token) {
-      return NextResponse.json({ error: 'Token fehlt' }, { status: 400 })
+      return NextResponse.json({ error: publicVerifyErrors.missingToken }, { status: 400 })
     }
 
     const payload = parseMagicToken(token)
     if (!payload) {
-      return NextResponse.json({ error: 'Ungültiger oder abgelaufener Link' }, { status: 401 })
+      return NextResponse.json({ error: publicVerifyErrors.invalidToken }, { status: 401 })
     }
 
     const { email } = payload
@@ -99,9 +106,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ error: 'Anmeldung fehlgeschlagen' }, { status: 500 })
-  } catch (error: any) {
+    console.error('Verify error: no session could be established', { siErr: siErr?.message, suErr: suErr?.message })
+    return NextResponse.json({ error: publicVerifyErrors.failed }, { status: 500 })
+  } catch (error) {
     console.error('Verify error:', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: publicVerifyErrors.failed }, { status: 500 })
   }
 }

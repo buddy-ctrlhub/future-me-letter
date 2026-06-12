@@ -1,54 +1,58 @@
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
 const ONE_HOUR_MS = 3600000
+
+function getSecret(): string {
+  const secret = process.env.MAGIC_LINK_SECRET || process.env.CRON_SECRET
+  if (!secret) {
+    throw new Error('MAGIC_LINK_SECRET (or CRON_SECRET) must be set to sign magic links')
+  }
+  return secret
+}
+
+function sign(payload: string): string {
+  return createHmac('sha256', getSecret()).update(payload).digest('base64url')
+}
 
 export function generateMagicToken(email: string, now = Date.now()): string {
   const emailEnc = Buffer.from(email, 'utf8').toString('base64url')
   const ts = now.toString(36)
-  return `${emailEnc}.${ts}`
+  const payload = `${emailEnc}.${ts}`
+  return `${payload}.${sign(payload)}`
 }
 
 export function parseMagicToken(token: string, now = Date.now()): { email: string } | null {
-  return parseCurrentToken(token, now) ?? parseLegacyToken(token, now)
+  try {
+    const parts = token.split('.')
+    if (parts.length !== 3) return null
+
+    const [emailEnc, ts36, signature] = parts
+    const expected = Buffer.from(sign(`${emailEnc}.${ts36}`))
+    const actual = Buffer.from(signature)
+    if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return null
+
+    const email = Buffer.from(emailEnc, 'base64url').toString('utf8')
+    const ts = parseInt(ts36, 36)
+    if (!isFresh(ts, now) || !email.includes('@')) return null
+
+    return { email }
+  } catch {
+    return null
+  }
 }
 
+// Fallback credential for accounts created through magic links. Derived with the
+// server secret so it cannot be computed from the email address alone.
 export function deriveMagicPassword(email: string): string {
-  const hash = Buffer.from(`mfm_${email}`, 'utf8')
-    .toString('base64url')
-    .substring(0, 16)
+  const hash = createHmac('sha256', getSecret())
+    .update(`mfm-password:${email.toLowerCase()}`)
+    .digest('base64url')
     .replace(/[^a-zA-Z0-9]/g, 'x')
+    .substring(0, 24)
 
   return `${hash}Aa1!`
 }
 
 function isFresh(ts: number, now: number): boolean {
   return Number.isFinite(ts) && now - ts >= 0 && now - ts <= ONE_HOUR_MS
-}
-
-function parseCurrentToken(token: string, now: number): { email: string } | null {
-  try {
-    const dot = token.lastIndexOf('.')
-    if (dot < 0) return null
-
-    const email = Buffer.from(token.substring(0, dot), 'base64url').toString('utf8')
-    const ts = parseInt(token.substring(dot + 1), 36)
-
-    if (!isFresh(ts, now) || !email.includes('@')) return null
-    return { email }
-  } catch {
-    return null
-  }
-}
-
-function parseLegacyToken(token: string, now: number): { email: string } | null {
-  try {
-    const normalized = token.replace(/-/g, '+').replace(/_/g, '/')
-    const raw = Buffer.from(normalized, 'base64').toString('utf8')
-    const data = JSON.parse(raw)
-    const email = typeof data.e === 'string' ? data.e : ''
-    const ts = parseInt(String(data.t), 36)
-
-    if (!isFresh(ts, now) || !email.includes('@')) return null
-    return { email }
-  } catch {
-    return null
-  }
 }
