@@ -312,14 +312,14 @@ export default function AuthPage() {
               />
 
               {error && (
-                <motion.div 
+                <motion.div
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: 'auto' }}
                   className="p-4 rounded-xl border flex items-start gap-3"
-                  style={{ 
-                    background: '#FEF2F2', 
-                    borderColor: '#FCA5A5',
-                    color: '#DC2626'
+                  style={{
+                    background: 'rgba(220, 38, 38, 0.05)',
+                    borderColor: 'var(--error)',
+                    color: 'var(--error)'
                   }}
                 >
                   <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
@@ -361,7 +361,7 @@ export default function AuthPage() {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3 top-9"
-                  style={{ color: '#6B5B4F' }}
+                  style={{ color: 'var(--ink-light)' }}
                 >
                   {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>
@@ -374,14 +374,14 @@ export default function AuthPage() {
               </div>
 
               {error && (
-                <motion.div 
+                <motion.div
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: 'auto' }}
                   className="p-4 rounded-xl border flex items-start gap-3"
-                  style={{ 
-                    background: '#FEF2F2', 
-                    borderColor: '#FCA5A5',
-                    color: '#DC2626'
+                  style={{
+                    background: 'rgba(220, 38, 38, 0.05)',
+                    borderColor: 'var(--error)',
+                    color: 'var(--error)'
                   }}
                 >
                   <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
