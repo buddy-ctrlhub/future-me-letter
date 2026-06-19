@@ -8,8 +8,6 @@ import {
   playLockClickSound,
   triggerHaptic,
 } from '@/lib/sounds'
-import { PremiumWaxSeal } from './PremiumWaxSeal'
-import { PremiumEnvelope } from './PremiumEnvelope'
 
 type RitualMode = 'seal' | 'unlock'
 type SealPhase = 'insert' | 'close' | 'stamp' | 'breakWax' | 'open' | 'pull' | 'done'
@@ -389,16 +387,63 @@ export function TimeKeyRitual({
               ['--flap-angle' as string]: `${flapAngle}deg`,
             }}
           >
+            <div className="absolute bottom-[12%] left-[10%] h-[18%] w-[80%] rounded-full bg-black/45 blur-2xl" />
+
             <div className="relative h-[58%] w-[86%] sm:h-[58%] sm:w-[78%]">
-              {/* Premium Envelope Component */}
-              <PremiumEnvelope
-                insertProgress={insertProgress}
-                closeProgress={closeProgress}
-                flapAngle={flapAngle}
-                topFlapOpen={topFlapOpen}
+              <div className="absolute inset-0 z-[1] rounded-[6px] shadow-2xl" style={{ background: 'linear-gradient(to bottom right, var(--ritual-envelope-light), var(--ritual-envelope-mid), var(--ritual-envelope-dark))' }} />
+
+              <div className="absolute left-[16%] top-[-22%] z-[4] h-[76%] w-[68%] overflow-hidden rounded-t-[4px]">
+                <article
+                  className="absolute inset-0 overflow-hidden rounded px-5 py-4 shadow-[0_10px_26px_rgba(46,31,17,.22)] sm:px-7 sm:py-5"
+                  style={{
+                    backgroundColor: 'var(--ritual-paper)',
+                    transform: `translateY(${paperTranslate}%) scale(${paperScale})`,
+                    backgroundImage: `linear-gradient(90deg, rgba(94,72,43,.08) 1px, transparent 1px), linear-gradient(var(--ritual-paper), var(--ritual-paper-muted))`,
+                    backgroundSize: '28px 28px, auto',
+                    opacity: mode === 'seal' ? Math.max(0, 1 - insertProgress * 1.15) : Math.min(1, 0.55 + pullProgress * 0.45),
+                    transition: 'opacity 0.35s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                  }}
+                >
+                  <p className="mb-4 truncate font-serif text-lg sm:text-xl" style={{ color: 'var(--ritual-paper)' }}>{t('ritualLetterGreeting')}</p>
+                  <div className="mb-3 h-2.5 w-[90%] rounded-full" style={{ backgroundColor: 'rgba(112, 92, 60, 0.2)' }} />
+                  <div className="mb-3 h-2.5 w-[76%] rounded-full" style={{ backgroundColor: 'rgba(112, 92, 60, 0.2)' }} />
+                  <div className="h-2.5 w-[84%] rounded-full" style={{ backgroundColor: 'rgba(112, 92, 60, 0.2)' }} />
+                </article>
+              </div>
+
+              <div className="absolute left-[8%] top-[1%] z-[5] h-[22%] w-[84%] bg-gradient-to-b from-[#4e3619]/20 to-transparent blur-sm" />
+              <div
+                className="absolute left-[10%] top-[18%] z-[5] h-[31%] w-[80%] shadow-inner"
+                style={{
+                  clipPath: 'polygon(0 0, 100% 0, 78% 100%, 22% 100%)',
+                  background: 'linear-gradient(180deg, rgba(245,232,204,.96), rgba(218,198,158,.9))',
+                }}
               />
 
-              {/* Stamp target button */}
+              <div
+                data-testid="wax-stage"
+                className="absolute left-0 top-0 z-[9] h-full w-full origin-top drop-shadow-2xl"
+                style={{
+                  transform: `perspective(900px) rotateX(${-142 * topFlapOpen}deg)`,
+                  transformOrigin: '50% 0%',
+                  transformStyle: 'preserve-3d',
+                  pointerEvents: 'none',
+                }}
+              >
+                <div
+                  className="absolute inset-0 rounded-t-[6px]"
+                  style={{
+                    clipPath: 'polygon(0 0, 100% 0, 50% 50%)',
+                    background: 'linear-gradient(180deg, rgba(255,255,255,.24), transparent 42%), linear-gradient(145deg, #f0e2c7, #bca174)',
+                    backfaceVisibility: 'hidden',
+                  }}
+                />
+              </div>
+
+              <div className="absolute inset-0 z-[10] [clip-path:polygon(0_0,50%_50%,0_100%)] bg-gradient-to-r from-[#dfcfad] to-[#c5af83]" />
+              <div className="absolute inset-0 z-[10] [clip-path:polygon(100%_0,50%_50%,100%_100%)] bg-gradient-to-l from-[#eadbbd] to-[#c7b185]" />
+              <div className="absolute inset-0 z-[11] [clip-path:polygon(0_100%,50%_50%,100%_100%)] bg-gradient-to-b from-[#d8c49d] to-[#bfa473]" />
+
               {sealReady && (
                 <button
                   type="button"
@@ -409,7 +454,6 @@ export function TimeKeyRitual({
                 />
               )}
 
-              {/* Wax break target button */}
               {mode === 'unlock' && phase === 'breakWax' && (
                 <button
                   type="button"
@@ -431,7 +475,6 @@ export function TimeKeyRitual({
                 </button>
               )}
 
-              {/* Stamp tool animation */}
               <AnimatePresence>
                 {sealReady && (
                   <motion.div
@@ -453,16 +496,47 @@ export function TimeKeyRitual({
                 )}
               </AnimatePresence>
 
-              {/* Premium Wax Seal Component */}
-              <PremiumWaxSeal
-                stampProgress={stampProgress}
-                waxScratchProgress={waxScratchProgress}
-                mode={mode}
-                phase={phase}
-                date={sealDate}
-              />
+              <div
+                data-testid="date-wax-seal"
+                className="pointer-events-none absolute left-1/2 top-1/2 z-[30] h-[clamp(66px,16vw,98px)] w-[clamp(66px,16vw,98px)] -translate-x-1/2 -translate-y-1/2"
+              >
+                <motion.div
+                  className="relative grid h-full w-full place-items-center text-center font-serif text-[clamp(11px,2.55vw,16px)] font-bold leading-tight"
+                  initial={false}
+                  animate={{
+                    opacity: mode === 'unlock' && phase === 'breakWax' ? Math.max(0.18, 1 - waxScratchProgress * 0.9) : stampProgress,
+                    scale: stampProgress ? [0.15, 1.08, 0.98, 1] : 0.72,
+                    rotate: mode === 'unlock' ? -waxScratchProgress * 22 : 0,
+                    x: mode === 'unlock' ? waxScratchProgress * 38 : 0,
+                    y: mode === 'unlock' && phase !== 'breakWax' ? -10 : -waxScratchProgress * 5,
+                  }}
+                  transition={{
+                    duration: stampProgress ? 0.88 : 0.4,
+                    ease: [0.34, 1.56, 0.64, 1],
+                    opacity: { duration: 0.3 }
+                  }}
+                  style={{
+                    color: 'var(--ritual-paper)',
+                    background: 'radial-gradient(circle at 35% 20%, rgba(255,230,220,.5), transparent 12%), radial-gradient(circle at 70% 75%, rgba(20,0,3,.5), transparent 28%), radial-gradient(circle at 50% 50%, #c83642 0%, #a01e2e 35%, #7a1420 65%, #4a0a12 85%, #2a050a 100%)',
+                    boxShadow: '0 16px 32px rgba(0,0,0,.42), inset 6px 8px 12px rgba(255,215,200,.25), inset -10px -12px 16px rgba(15,0,2,.6), -8px -3px 0 -6px #8b1a24, 8px 3px 0 -6px #6b101b, 0 -8px 0 -6px #b8273a, 0 8px 0 -6px #5a0d17',
+                    borderRadius: '42% 58% 48% 52% / 54% 44% 56% 46%',
+                  }}
+                >
+                  <div className="absolute inset-[8%] rounded-full border-[3px] border-[#ffe0d0]/35 shadow-inner sm:border-4" />
+                  <div className="absolute inset-[22%] rounded-full border-2 border-[#ffd9cc]/45 shadow-inner" />
+                  <div className="absolute inset-[35%] rounded-full border border-[#ffc9b8]/20" />
+                  {mode === 'unlock' && phase === 'breakWax' && (
+                    <>
+                      <span className="absolute left-[24%] top-[45%] h-1 w-[52%] rounded-full bg-[#ffd6cb]/70" style={{ transform: `rotate(-20deg) scaleX(${waxScratchProgress})`, transformOrigin: 'left center' }} />
+                      <span className="absolute left-[34%] top-[31%] h-1 w-[36%] rounded-full bg-[#ffd6cb]/55" style={{ transform: `rotate(38deg) scaleX(${Math.max(0, waxScratchProgress - 0.25) / 0.75})`, transformOrigin: 'left center' }} />
+                    </>
+                  )}
+                  <span className="relative z-[2] grid h-[52%] w-[64%] place-items-center rounded-full border border-[#ffccbe]/25 bg-[#30030a]/20 shadow-inner">
+                    {sealDate}
+                  </span>
+                </motion.div>
+              </div>
 
-              {/* Drag layer for gesture control */}
               <div
                 data-testid="key-stage"
                 className={`absolute left-0 top-[-44%] z-[40] h-[154%] w-full ${dragLayerActive ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none'}`}
