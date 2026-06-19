@@ -367,7 +367,7 @@ export function TimeKeyRitual({
             <p className="mb-1 text-[10px] uppercase tracking-[0.16em] sm:mb-2 sm:text-xs" style={{ color: 'var(--ritual-text-muted)' }}>{t('ritualSealEyebrow')}</p>
             <h2 className="text-2xl font-semibold leading-[1.02] sm:text-5xl">{headline}</h2>
           </div>
-          <div className="shrink-0 rounded-full px-3 py-1.5 text-center font-serif text-[11px] font-semibold leading-tight shadow-lg sm:px-4 sm:py-2 sm:text-sm" style={{ borderColor: 'color-mix(in srgb, var(--ritual-accent) 25%, transparent)', backgroundColor: 'color-mix(in srgb, var(--ritual-text) 10%, transparent)', color: 'color-mix(in srgb, var(--ritual-text) 80%, transparent)' }}>
+          <div className="shrink-0 rounded-full px-3 py-1.5 text-center font-serif text-[11px] font-semibold leading-tight shadow-md sm:px-4 sm:py-2 sm:text-sm" style={{ borderColor: 'rgba(227, 207, 170, 0.25)', backgroundColor: 'rgba(244, 234, 215, 0.08)', color: 'rgba(244, 234, 215, 0.8)' }}>
             {sealDate}
           </div>
         </header>
@@ -394,7 +394,8 @@ export function TimeKeyRitual({
 
             <div className="absolute left-[16%] top-[-22%] z-[4] h-[76%] w-[68%] overflow-hidden rounded-t-[4px]">
               <article
-                className="absolute inset-0 overflow-hidden rounded bg-[#f8f0df] px-5 py-4 shadow-[0_10px_26px_rgba(46,31,17,.22)] sm:px-7 sm:py-5"
+                className="absolute inset-0 overflow-hidden rounded px-5 py-4 shadow-[0_10px_26px_rgba(46,31,17,.22)] sm:px-7 sm:py-5"
+                style={{ backgroundColor: 'var(--ritual-paper)' }}
                 style={{
                   transform: `translateY(${paperTranslate}%) scale(${paperScale})`,
                   backgroundImage: `linear-gradient(90deg, rgba(94,72,43,.08) 1px, transparent 1px), linear-gradient(var(--ritual-paper), var(--ritual-paper-muted))`,
@@ -502,7 +503,8 @@ export function TimeKeyRitual({
               className="pointer-events-none absolute left-1/2 top-1/2 z-[30] h-[clamp(66px,16vw,98px)] w-[clamp(66px,16vw,98px)] -translate-x-1/2 -translate-y-1/2"
             >
               <motion.div
-                className="relative grid h-full w-full place-items-center text-center font-serif text-[clamp(11px,2.55vw,16px)] font-bold leading-tight text-[#ffd7cc]"
+                className="relative grid h-full w-full place-items-center text-center font-serif text-[clamp(11px,2.55vw,16px)] font-bold leading-tight"
+                style={{ color: 'var(--ritual-paper)' }}
                 initial={false}
                 animate={{
                   opacity: mode === 'unlock' && phase === 'breakWax' ? Math.max(0.18, 1 - waxScratchProgress * 0.9) : stampProgress,
@@ -513,13 +515,15 @@ export function TimeKeyRitual({
                 }}
                 transition={{ duration: 0.62, ease: 'easeOut' }}
                 style={{
-                  background: 'radial-gradient(circle at 30% 22%, rgba(255,226,215,.46), transparent 11%), radial-gradient(circle at 74% 76%, rgba(32,0,6,.46), transparent 31%), radial-gradient(circle at 50% 50%, #bd2a38 0 34%, #921827 58%, #5d0d18 80%, #34060d 100%)',
-                  boxShadow: '0 14px 26px rgba(0,0,0,.34), inset 8px 9px 13px rgba(255,210,198,.2), inset -13px -14px 18px rgba(28,0,5,.54), -7px -2px 0 -5px #7f1420, 7px 2px 0 -5px #76131e, 0 -7px 0 -5px #a5202d, 0 7px 0 -5px #5b0c15',
-                  borderRadius: '46% 54% 49% 51% / 52% 45% 55% 48%',
+                  color: 'var(--ritual-paper)',
+                  background: 'radial-gradient(circle at 35% 20%, rgba(255,230,220,.5), transparent 12%), radial-gradient(circle at 70% 75%, rgba(20,0,3,.5), transparent 28%), radial-gradient(circle at 50% 50%, #c83642 0%, #a01e2e 35%, #7a1420 65%, #4a0a12 85%, #2a050a 100%)',
+                  boxShadow: '0 16px 32px rgba(0,0,0,.42), inset 6px 8px 12px rgba(255,215,200,.25), inset -10px -12px 16px rgba(15,0,2,.6), -8px -3px 0 -6px #8b1a24, 8px 3px 0 -6px #6b101b, 0 -8px 0 -6px #b8273a, 0 8px 0 -6px #5a0d17',
+                  borderRadius: '42% 58% 48% 52% / 54% 44% 56% 46%',
                 }}
               >
-                <div className="absolute inset-[10%] rounded-full border-[3px] border-[#ffc2b4]/30 shadow-inner sm:border-4" />
-                <div className="absolute inset-[24%] rounded-full border-2 border-[#ffc4b6]/40 shadow-inner" />
+                <div className="absolute inset-[8%] rounded-full border-[3px] border-[#ffe0d0]/35 shadow-inner sm:border-4" />
+                <div className="absolute inset-[22%] rounded-full border-2 border-[#ffd9cc]/45 shadow-inner" />
+                <div className="absolute inset-[35%] rounded-full border border-[#ffc9b8]/20" />
                 {mode === 'unlock' && phase === 'breakWax' && (
                   <>
                     <span className="absolute left-[24%] top-[45%] h-1 w-[52%] rounded-full bg-[#ffd6cb]/70" style={{ transform: `rotate(-20deg) scaleX(${waxScratchProgress})`, transformOrigin: 'left center' }} />

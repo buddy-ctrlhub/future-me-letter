@@ -38,31 +38,31 @@ function emailShell({ language, title, body }: { language: MailLanguage, title: 
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${title}</title>
 </head>
-<body style="margin: 0; padding: 0; font-family: ${fontStack}; background: #F3EBDF; direction: ${dir};">
+<body style="margin: 0; padding: 0; font-family: ${fontStack}; background: #F5EDE4; direction: ${dir};">
 
-  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background: #F3EBDF; padding: 48px 16px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background: #F5EDE4; padding: 48px 16px;">
     <tr>
       <td align="center">
-        <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width: 560px; background: #FFFBF7; border-radius: 22px; overflow: hidden; box-shadow: 0 18px 44px rgba(74, 52, 40, 0.16);">
+        <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width: 560px; background: #FFFBF7; border-radius: 24px; overflow: hidden; box-shadow: 0 20px 50px rgba(74, 52, 40, 0.14);">
 
           <tr>
-            <td style="background: linear-gradient(135deg, #722F37 0%, #8B3A44 100%); padding: 40px 32px; text-align: center;">
-              <h1 style="margin: 0; color: #FFFFFF; font-size: 26px; font-weight: 700; font-family: ${fontStack};">
+            <td style="background: linear-gradient(135deg, #5A1E24 0%, #722F37 100%); padding: 48px 36px; text-align: center;">
+              <h1 style="margin: 0; color: #F9F3E6; font-size: 28px; font-weight: 700; font-family: ${fontStack}; letter-spacing: 0.5px;">
                 Message Future Me
               </h1>
             </td>
           </tr>
 
           <tr>
-            <td style="padding: 44px 36px;">
+            <td style="padding: 48px 40px;">
               ${body}
             </td>
           </tr>
 
           <tr>
-            <td style="background: #EDE4D8; padding: 20px 32px; text-align: center;">
-              <p style="margin: 0; color: #6B5B4F; font-size: 12px;">
-                Message Future Me · <a href="https://www.messagefutureme.xyz" style="color: #722F37;">messagefutureme.xyz</a>
+            <td style="background: #EDE4D8; padding: 24px 36px; text-align: center;">
+              <p style="margin: 0; color: #6B5B4F; font-size: 13px; letter-spacing: 0.3px;">
+                Message Future Me · <a href="https://www.messagefutureme.xyz" style="color: #722F37; text-decoration: none; font-weight: 500;">messagefutureme.xyz</a>
               </p>
             </td>
           </tr>
@@ -79,8 +79,8 @@ function emailShell({ language, title, body }: { language: MailLanguage, title: 
 
 function ctaButton(href: string, label: string) {
   return `
-    <p style="margin: 0 0 28px 0; text-align: center;">
-      <a href="${href}" style="display: inline-block; padding: 16px 44px; background: linear-gradient(135deg, #722F37 0%, #8B3A44 100%); color: #FFFFFF; text-decoration: none; border-radius: 14px; font-size: 17px; font-weight: 600; font-family: ${buttonFontStack};">
+    <p style="margin: 0 0 32px 0; text-align: center;">
+      <a href="${href}" style="display: inline-block; padding: 14px 48px; background: linear-gradient(135deg, #5A1E24 0%, #722F37 100%); color: #F9F3E6; text-decoration: none; border-radius: 18px; font-size: 16px; font-weight: 600; font-family: ${buttonFontStack}; letter-spacing: 0.3px; box-shadow: 0 8px 16px rgba(90, 30, 36, 0.2);">
         ${label}
       </a>
     </p>
@@ -202,11 +202,11 @@ export async function sendCapsuleReminderEmail(email: string, capsuleTitle: stri
     <p style="margin: 0 0 24px 0; color: #6B5B4F; font-size: 16px; line-height: 1.65; text-align: center;">
       ${t.intro}
     </p>
-    <div style="background: linear-gradient(135deg, #722F37 0%, #8B3A44 100%); border-radius: 14px; padding: 22px; margin: 0 0 24px 0; text-align: center;">
-      <p style="margin: 0 0 6px; color: rgba(255,255,255,0.85); font-size: 13px; text-transform: uppercase; letter-spacing: 1px;">
+    <div style="background: linear-gradient(135deg, #5A1E24 0%, #722F37 100%); border-radius: 18px; padding: 26px; margin: 0 0 28px 0; text-align: center; box-shadow: 0 8px 16px rgba(90, 30, 36, 0.15);">
+      <p style="margin: 0 0 8px; color: rgba(249, 243, 230, 0.9); font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px; font-weight: 600;">
         ${t.daysLabel}
       </p>
-      <p style="margin: 0; color: #FFFFFF; font-family: ${fontStack}; font-size: 34px; font-weight: 700;">
+      <p style="margin: 0; color: #F9F3E6; font-family: ${fontStack}; font-size: 36px; font-weight: 700; letter-spacing: -0.5px;">
         ${daysText}
       </p>
     </div>
