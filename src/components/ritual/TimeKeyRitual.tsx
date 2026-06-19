@@ -351,7 +351,8 @@ export function TimeKeyRitual({
   return (
     <section
       data-testid="time-key-ritual"
-      className={`relative flex h-full w-full touch-none select-none flex-col items-center justify-center overflow-hidden bg-[#0d0a07] text-[#f4ead7] ${className}`}
+      className={`relative flex h-full w-full touch-none select-none flex-col items-center justify-center overflow-hidden ${className}`}
+      style={{ backgroundColor: 'var(--ritual-bg)', color: 'var(--ritual-text)' }}
     >
       <div
         className="absolute inset-0"
@@ -363,10 +364,10 @@ export function TimeKeyRitual({
       <div className="relative z-10 grid h-full w-full max-w-5xl grid-rows-[auto_minmax(0,1fr)_auto] items-center justify-items-center gap-3 px-4 py-5 sm:gap-5 sm:px-5 sm:py-8">
         <header className="relative z-20 flex w-full max-w-3xl items-start justify-between gap-3 sm:gap-4">
           <div className="min-w-0">
-            <p className="mb-1 text-[10px] uppercase tracking-[0.16em] text-[#cbbda4] sm:mb-2 sm:text-xs">{t('ritualSealEyebrow')}</p>
+            <p className="mb-1 text-[10px] uppercase tracking-[0.16em] sm:mb-2 sm:text-xs" style={{ color: 'var(--ritual-text-muted)' }}>{t('ritualSealEyebrow')}</p>
             <h2 className="text-2xl font-semibold leading-[1.02] sm:text-5xl">{headline}</h2>
           </div>
-          <div className="shrink-0 rounded-full border border-[#e3cfaa]/25 bg-[#f4ead7]/10 px-3 py-1.5 text-center font-serif text-[11px] font-semibold leading-tight text-[#f4ead7]/80 shadow-lg sm:px-4 sm:py-2 sm:text-sm">
+          <div className="shrink-0 rounded-full px-3 py-1.5 text-center font-serif text-[11px] font-semibold leading-tight shadow-lg sm:px-4 sm:py-2 sm:text-sm" style={{ borderColor: 'color-mix(in srgb, var(--ritual-accent) 25%, transparent)', backgroundColor: 'color-mix(in srgb, var(--ritual-text) 10%, transparent)', color: 'color-mix(in srgb, var(--ritual-text) 80%, transparent)' }}>
             {sealDate}
           </div>
         </header>
@@ -389,16 +390,16 @@ export function TimeKeyRitual({
           <div className="absolute bottom-[12%] left-[10%] h-[18%] w-[80%] rounded-full bg-black/45 blur-2xl" />
 
           <div className="relative h-[58%] w-[86%] sm:h-[58%] sm:w-[78%]">
-            <div className="absolute inset-0 z-[1] rounded-[6px] bg-gradient-to-br from-[#eadbbd] via-[#ddc79d] to-[#bfa170] shadow-2xl" />
+            <div className="absolute inset-0 z-[1] rounded-[6px] shadow-2xl" style={{ background: 'linear-gradient(to bottom right, var(--ritual-envelope-light), var(--ritual-envelope-mid), var(--ritual-envelope-dark))' }} />
 
             <div className="absolute left-[16%] top-[-22%] z-[4] h-[76%] w-[68%] overflow-hidden rounded-t-[4px]">
               <article
                 className="absolute inset-0 overflow-hidden rounded bg-[#f8f0df] px-5 py-4 shadow-[0_10px_26px_rgba(46,31,17,.22)] sm:px-7 sm:py-5"
                 style={{
                   transform: `translateY(${paperTranslate}%) scale(${paperScale})`,
-                  backgroundImage: 'linear-gradient(90deg, rgba(94,72,43,.08) 1px, transparent 1px), linear-gradient(#f8f0df, #eee0c4)',
+                  backgroundImage: `linear-gradient(90deg, rgba(94,72,43,.08) 1px, transparent 1px), linear-gradient(var(--ritual-paper), var(--ritual-paper-muted))`,
                   backgroundSize: '28px 28px, auto',
-                  opacity: mode === 'seal' ? 1 - Math.pow(insertProgress, 1.5) * 0.92 : 0.55 + Math.pow(pullProgress, 0.7) * 0.45,
+                  opacity: mode === 'seal' ? Math.max(0, 1 - insertProgress * 1.2) : Math.min(1, 0.5 + pullProgress * 0.5),
                 }}
               >
                 <p className="mb-4 truncate font-serif text-lg text-[#3a2b1f] sm:text-xl">{t('ritualLetterGreeting')}</p>
