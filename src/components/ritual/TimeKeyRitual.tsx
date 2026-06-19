@@ -402,10 +402,10 @@ export function TimeKeyRitual({
                   opacity: mode === 'seal' ? Math.max(0, 1 - insertProgress * 1.2) : Math.min(1, 0.5 + pullProgress * 0.5),
                 }}
               >
-                <p className="mb-4 truncate font-serif text-lg text-[#3a2b1f] sm:text-xl">{t('ritualLetterGreeting')}</p>
-                <div className="mb-3 h-2.5 w-[90%] rounded-full bg-[#705c3c]/20" />
-                <div className="mb-3 h-2.5 w-[76%] rounded-full bg-[#705c3c]/20" />
-                <div className="h-2.5 w-[84%] rounded-full bg-[#705c3c]/20" />
+                <p className="mb-4 truncate font-serif text-lg sm:text-xl" style={{ color: 'var(--ritual-paper)' }}>{t('ritualLetterGreeting')}</p>
+                <div className="mb-3 h-2.5 w-[90%] rounded-full" style={{ backgroundColor: 'rgba(112, 92, 60, 0.2)' }} />
+                <div className="mb-3 h-2.5 w-[76%] rounded-full" style={{ backgroundColor: 'rgba(112, 92, 60, 0.2)' }} />
+                <div className="h-2.5 w-[84%] rounded-full" style={{ backgroundColor: 'rgba(112, 92, 60, 0.2)' }} />
               </article>
             </div>
 
@@ -545,9 +545,10 @@ export function TimeKeyRitual({
         </div>
 
         <footer className="relative z-20 grid w-full max-w-3xl justify-items-center gap-4 text-center">
-          <div className="h-1.5 w-[min(520px,88vw)] overflow-hidden rounded-full bg-white/20">
+          <div className="h-1.5 w-[min(520px,88vw)] overflow-hidden rounded-full" style={{ backgroundColor: 'rgba(255, 255, 255, 0.2)' }}>
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#ead8b6] to-[#b72736]"
+              className="h-full rounded-full"
+              style={{ backgroundImage: 'linear-gradient(to right, var(--ritual-progress-light), var(--ritual-progress-dark))' }}
               style={{
                 width: `${mode === 'seal' ? ((insertProgress + closeProgress + stampProgress) / 3) * 100 : ((waxScratchProgress + (1 - closeProgress) + pullProgress) / 3) * 100}%`,
               }}
