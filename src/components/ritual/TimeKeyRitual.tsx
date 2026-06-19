@@ -393,22 +393,32 @@ export function TimeKeyRitual({
               <div className="absolute inset-0 z-[1] rounded-[6px] shadow-2xl" style={{ background: 'linear-gradient(to bottom right, var(--ritual-envelope-light), var(--ritual-envelope-mid), var(--ritual-envelope-dark))' }} />
 
               <div className="absolute left-[16%] top-[-22%] z-[4] h-[76%] w-[68%] overflow-hidden rounded-t-[4px]">
-                <article
-                  className="absolute inset-0 overflow-hidden rounded px-5 py-4 shadow-[0_10px_26px_rgba(46,31,17,.22)] sm:px-7 sm:py-5"
+                <motion.article
+                  className="absolute inset-0 overflow-hidden rounded px-5 py-4 shadow-lg sm:px-7 sm:py-5"
+                  animate={{
+                    y: `${paperTranslate}%`,
+                    scale: paperScale,
+                    opacity: mode === 'seal' ? Math.max(0, 1 - insertProgress * 1.15) : Math.min(1, 0.55 + pullProgress * 0.45),
+                    rotateZ: mode === 'unlock' && pullProgress > 0 ? pullProgress * 8 : 0,
+                  }}
+                  transition={{
+                    y: { duration: 0.5, ease: [0.34, 1.56, 0.64, 1] },
+                    scale: { duration: 0.5 },
+                    opacity: { duration: 0.4 },
+                    rotateZ: { duration: 0.6 },
+                  }}
                   style={{
                     backgroundColor: 'var(--ritual-paper)',
-                    transform: `translateY(${paperTranslate}%) scale(${paperScale})`,
                     backgroundImage: `linear-gradient(90deg, rgba(94,72,43,.08) 1px, transparent 1px), linear-gradient(var(--ritual-paper), var(--ritual-paper-muted))`,
                     backgroundSize: '28px 28px, auto',
-                    opacity: mode === 'seal' ? Math.max(0, 1 - insertProgress * 1.15) : Math.min(1, 0.55 + pullProgress * 0.45),
-                    transition: 'opacity 0.35s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                    boxShadow: '0 10px 26px rgba(46,31,17,0.22), inset 0 1px 0 rgba(255,255,255,0.2)',
                   }}
                 >
                   <p className="mb-4 truncate font-serif text-lg sm:text-xl" style={{ color: 'var(--ritual-paper)' }}>{t('ritualLetterGreeting')}</p>
                   <div className="mb-3 h-2.5 w-[90%] rounded-full" style={{ backgroundColor: 'rgba(112, 92, 60, 0.2)' }} />
                   <div className="mb-3 h-2.5 w-[76%] rounded-full" style={{ backgroundColor: 'rgba(112, 92, 60, 0.2)' }} />
                   <div className="h-2.5 w-[84%] rounded-full" style={{ backgroundColor: 'rgba(112, 92, 60, 0.2)' }} />
-                </article>
+                </motion.article>
               </div>
 
               <div className="absolute left-[8%] top-[1%] z-[5] h-[22%] w-[84%] bg-gradient-to-b from-[#4e3619]/20 to-transparent blur-sm" />
@@ -420,11 +430,20 @@ export function TimeKeyRitual({
                 }}
               />
 
-              <div
+              <motion.div
                 data-testid="wax-stage"
-                className="absolute left-0 top-0 z-[9] h-full w-full origin-top drop-shadow-2xl"
+                className="absolute left-0 top-0 z-[9] h-full w-full origin-top drop-shadow-xl"
+                animate={{
+                  rotateX: -142 * topFlapOpen,
+                  boxShadow: topFlapOpen > 0.5
+                    ? '0 8px 16px rgba(0,0,0,0.15)'
+                    : '0 20px 40px rgba(0,0,0,0.18)',
+                }}
+                transition={{
+                  rotateX: { duration: 0.65, ease: [0.34, 1.56, 0.64, 1] },
+                  boxShadow: { duration: 0.35 },
+                }}
                 style={{
-                  transform: `perspective(900px) rotateX(${-142 * topFlapOpen}deg)`,
                   transformOrigin: '50% 0%',
                   transformStyle: 'preserve-3d',
                   pointerEvents: 'none',
@@ -434,11 +453,12 @@ export function TimeKeyRitual({
                   className="absolute inset-0 rounded-t-[6px]"
                   style={{
                     clipPath: 'polygon(0 0, 100% 0, 50% 50%)',
-                    background: 'linear-gradient(180deg, rgba(255,255,255,.24), transparent 42%), linear-gradient(145deg, #f0e2c7, #bca174)',
+                    background: 'linear-gradient(180deg, rgba(255,255,255,.28), transparent 38%), linear-gradient(145deg, #f2e5d0, #c4ad81)',
                     backfaceVisibility: 'hidden',
+                    boxShadow: 'inset 0 1px 2px rgba(255,255,255,0.3)',
                   }}
                 />
-              </div>
+              </motion.div>
 
               <div className="absolute inset-0 z-[10] [clip-path:polygon(0_0,50%_50%,0_100%)] bg-gradient-to-r from-[#dfcfad] to-[#c5af83]" />
               <div className="absolute inset-0 z-[10] [clip-path:polygon(100%_0,50%_50%,100%_100%)] bg-gradient-to-l from-[#eadbbd] to-[#c7b185]" />
