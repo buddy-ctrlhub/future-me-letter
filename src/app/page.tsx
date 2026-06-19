@@ -30,19 +30,19 @@ export default function HomePage() {
   const steps = [t('homeStepWrite'), t('homeStepSeal'), t('homeStepReturn')]
 
   return (
-    <div className="min-h-screen overflow-hidden bg-[#f8f4ed] text-ink">
+    <div className="min-h-screen overflow-hidden text-ink" style={{ backgroundColor: 'var(--parchment-light)' }}>
       {/* Decorative floating elements */}
       <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_14%,rgba(114,47,55,.13),transparent_30%),radial-gradient(circle_at_85%_12%,rgba(46,81,96,.13),transparent_26%),linear-gradient(135deg,#fffaf4_0%,#f3eadf_52%,#e8dccd_100%)]" />
         <motion.div
           className="absolute -top-24 -right-24 h-96 w-96 rounded-full opacity-15"
-          style={{ background: 'radial-gradient(circle, #722F37 0%, transparent 70%)', filter: 'blur(80px)' }}
+          style={{ background: 'radial-gradient(circle, var(--primary) 0%, transparent 70%)', filter: 'blur(80px)' }}
           animate={{ y: [0, -30, 0], scale: [1, 1.1, 1] }}
           transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
         />
         <motion.div
           className="absolute -bottom-32 left-10 h-[30rem] w-[30rem] rounded-full opacity-10"
-          style={{ background: 'radial-gradient(circle, #D4A574 0%, transparent 70%)', filter: 'blur(100px)' }}
+          style={{ background: 'radial-gradient(circle, var(--gold) 0%, transparent 70%)', filter: 'blur(100px)' }}
           animate={{ y: [0, 40, 0], scale: [1, 1.08, 1] }}
           transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut', delay: 2 }}
         />
@@ -142,7 +142,7 @@ export default function HomePage() {
 
         </section>
 
-        <section className="mx-auto max-w-7xl py-24" style={{ background: '#F5EDE4' }}>
+        <section className="mx-auto max-w-7xl py-24" style={{ background: 'var(--parchment)' }}>
           <div className="mb-14 max-w-2xl px-6 lg:px-12">
             <h2 className="text-4xl font-bold text-ink">{t('homeHowTitle')}</h2>
             <div className="mt-4 h-px w-16 rounded-full bg-gold" />
@@ -180,7 +180,7 @@ export default function HomePage() {
             viewport={{ once: true }}
           >
             <div className="mx-auto mb-8 h-px w-16 rounded-full bg-gold" />
-            <p className="text-2xl leading-relaxed md:text-4xl" style={{ color: '#4A3428', fontFamily: 'Georgia, serif' }}>
+            <p className="text-2xl leading-relaxed md:text-4xl font-serif" style={{ color: 'var(--ink)' }}>
               {t('homeQuote').split('{highlight}')[0]}
               <span className="italic text-primary">{t('homeQuoteHighlight')}</span>
               {t('homeQuote').split('{highlight}')[1]}
@@ -189,7 +189,7 @@ export default function HomePage() {
           </motion.div>
         </section>
 
-        <section className="mx-auto max-w-7xl px-6 py-24 lg:px-12" style={{ background: 'linear-gradient(135deg, #FBE4E8 0%, #F5EDE4 100%)' }}>
+        <section className="mx-auto max-w-7xl px-6 py-24 lg:px-12" style={{ backgroundImage: 'linear-gradient(135deg, var(--rose-soft) 0%, var(--parchment) 100%)' }}>
           <div className="mx-auto max-w-3xl text-center">
             <ShieldCheck className="mx-auto h-10 w-10 text-gold" />
             <h2 className="mt-6 text-4xl font-bold text-ink">{t('homeFinalTitle')}</h2>
@@ -208,7 +208,7 @@ export default function HomePage() {
         </section>
       </main>
 
-      <footer className="border-t border-parchment-dark bg-[#EDE4D8] px-6 py-12 lg:px-12">
+      <footer className="border-t border-parchment-dark px-6 py-12 lg:px-12" style={{ backgroundColor: 'var(--parchment-dark)' }}>
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 sm:flex-row">
           <BrandLogo size="sm" />
           <div className="flex items-center gap-8 text-sm font-medium text-ink-light">
