@@ -548,8 +548,8 @@ export function TimeKeyRitual({
           <div className="h-1.5 w-[min(520px,88vw)] overflow-hidden rounded-full" style={{ backgroundColor: 'rgba(255, 255, 255, 0.2)' }}>
             <div
               className="h-full rounded-full"
-              style={{ backgroundImage: 'linear-gradient(to right, var(--ritual-progress-light), var(--ritual-progress-dark))' }}
               style={{
+                backgroundImage: 'linear-gradient(to right, var(--ritual-progress-light), var(--ritual-progress-dark))',
                 width: `${mode === 'seal' ? ((insertProgress + closeProgress + stampProgress) / 3) * 100 : ((waxScratchProgress + (1 - closeProgress) + pullProgress) / 3) * 100}%`,
               }}
             />
