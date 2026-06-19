@@ -174,9 +174,9 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FDF8F3]">
+      <div className="flex min-h-screen items-center justify-center" style={{ backgroundColor: 'var(--parchment-light)' }}>
         <div className="flex flex-col items-center gap-4">
-          <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#F5EDE4] border-t-primary" />
+          <div className="h-12 w-12 animate-spin rounded-full border-4 border-t-primary" style={{ borderColor: 'var(--parchment)' }} />
           <p className="text-ink-light">{t('dashLoading')}</p>
         </div>
       </div>
@@ -184,8 +184,8 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FDF8F3]" dir={dir}>
-      <header className="sticky top-0 z-40 border-b border-[#EDE4D8] bg-[#FFFBF7]/95 backdrop-blur">
+    <div className="min-h-screen" dir={dir} style={{ backgroundColor: 'var(--parchment-light)' }}>
+      <header className="sticky top-0 z-40 border-b backdrop-blur" style={{ borderColor: 'var(--parchment-dark)', backgroundColor: 'rgba(255, 251, 247, 0.95)' }}>
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <BrandLogo size="md" />
           <div className="flex items-center gap-2">
