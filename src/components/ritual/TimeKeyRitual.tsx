@@ -479,17 +479,24 @@ export function TimeKeyRitual({
                 {sealReady && (
                   <motion.div
                     className="absolute left-1/2 top-[18%] z-[30] h-28 w-20 -translate-x-1/2 pointer-events-none"
-                    initial={{ y: -32, opacity: 0, scale: 0.96 }}
-                    animate={{ y: [0, 10, 0], opacity: 1, scale: 1 }}
-                    exit={{ y: -34, opacity: 0, transition: { duration: 0.3, ease: 'easeOut' } }}
+                    initial={{ y: -60, opacity: 0, scale: 0.85, rotateZ: -8 }}
+                    animate={{ y: [0, 15, 0], opacity: 1, scale: 1, rotateZ: 0 }}
+                    exit={{ y: -40, opacity: 0, scale: 0.9, transition: { duration: 0.25, ease: 'easeIn' } }}
                     transition={{
-                      y: { duration: 0.9, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' },
-                      opacity: { duration: 0.4 },
-                      scale: { duration: 0.4 },
+                      default: { duration: 0.6, ease: [0.34, 1.56, 0.64, 1] },
+                      y: { duration: 1.2, repeat: Infinity, repeatType: 'mirror', ease: [0.45, 0.05, 0.55, 0.95] },
+                      opacity: { duration: 0.5 },
                     }}
                   >
-                    <div className="mx-auto h-16 w-7 rounded-t-full rounded-b-lg bg-gradient-to-r from-[#6f4722] via-[#c18b45] to-[#5b3718] shadow-inner" />
-                    <div className="grid h-10 w-20 place-items-center rounded-b-2xl rounded-t-lg bg-gradient-to-br from-[#f2cc78] to-[#9a6426] font-serif text-sm font-bold text-[#462108]/80 shadow-xl">
+                    {/* Stamp handle - golden wood */}
+                    <div className="mx-auto h-16 w-7 rounded-t-full rounded-b-lg bg-gradient-to-b from-[#8b6f47] via-[#c18b45] to-[#6f4722] shadow-lg" style={{
+                      boxShadow: 'inset -2px -2px 4px rgba(0,0,0,0.3), 0 4px 8px rgba(0,0,0,0.2)',
+                    }} />
+                    {/* Stamp face - wax impression */}
+                    <div className="grid h-10 w-20 place-items-center rounded-b-2xl rounded-t-lg bg-gradient-to-b from-[#f2cc78] via-[#d4a45f] to-[#9a6426] font-serif text-sm font-bold text-[#462108]/80 shadow-lg" style={{
+                      boxShadow: '0 6px 12px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.3)',
+                      textShadow: '0 1px 2px rgba(0,0,0,0.2)',
+                    }}>
                       {sealDate.slice(0, 5)}
                     </div>
                   </motion.div>
@@ -505,15 +512,18 @@ export function TimeKeyRitual({
                   initial={false}
                   animate={{
                     opacity: mode === 'unlock' && phase === 'breakWax' ? Math.max(0.18, 1 - waxScratchProgress * 0.9) : stampProgress,
-                    scale: stampProgress ? [0.15, 1.08, 0.98, 1] : 0.72,
-                    rotate: mode === 'unlock' ? -waxScratchProgress * 22 : 0,
-                    x: mode === 'unlock' ? waxScratchProgress * 38 : 0,
-                    y: mode === 'unlock' && phase !== 'breakWax' ? -10 : -waxScratchProgress * 5,
+                    scale: stampProgress ? [0.15, 1.15, 1.02, 1, 0.98, 1] : 0.72,
+                    rotate: mode === 'unlock' ? -waxScratchProgress * 22 : stampProgress ? [0, 2, -2, 1, -0.5, 0] : 0,
+                    x: mode === 'unlock' ? waxScratchProgress * 38 : stampProgress ? [0, -3, 3, -1, 0] : 0,
+                    y: mode === 'unlock' && phase !== 'breakWax' ? -10 : stampProgress ? [-8, 2, -1, 0] : -waxScratchProgress * 5,
                   }}
                   transition={{
-                    duration: stampProgress ? 0.88 : 0.4,
-                    ease: [0.34, 1.56, 0.64, 1],
-                    opacity: { duration: 0.3 }
+                    duration: stampProgress ? 1.0 : 0.4,
+                    ease: stampProgress ? [0.34, 1.56, 0.64, 1] : 'easeOut',
+                    opacity: { duration: 0.3 },
+                    scale: { duration: stampProgress ? 1.0 : 0.3 },
+                    rotate: { duration: stampProgress ? 0.8 : 0.2 },
+                    x: { duration: stampProgress ? 0.6 : 0.2 },
                   }}
                   style={{
                     color: 'var(--ritual-paper)',
