@@ -42,6 +42,23 @@
   --ivory: #F9F3E6;
   --ivory-muted: #B8A88A;
 
+  /* Ritual Component — Dark Envelope Theme */
+  --ritual-bg: #0d0a07;
+  --ritual-text: #f4ead7;
+  --ritual-text-muted: #cbbda4;
+  --ritual-accent: #e3cfaa;
+  --ritual-paper: #f8f0df;
+  --ritual-paper-muted: #eee0c4;
+  --ritual-envelope-light: #eadbbd;
+  --ritual-envelope-mid: #ddc79d;
+  --ritual-envelope-dark: #bfa170;
+  --ritual-seal: #bd2a38;
+  --ritual-seal-dark: #921827;
+  --ritual-seal-darker: #5d0d18;
+  --ritual-wax-accent: #f8eadc;
+  --ritual-progress-light: #ead8b6;
+  --ritual-progress-dark: #b72736;
+
   --shadow-sm: 0 1px 2px 0 rgba(74, 52, 40, 0.05);
   --shadow-md: 0 4px 6px -1px rgba(74, 52, 40, 0.08), 0 2px 4px -1px rgba(74, 52, 40, 0.04);
   --shadow-lg: 0 10px 15px -3px rgba(74, 52, 40, 0.1), 0 4px 6px -2px rgba(74, 52, 40, 0.05);
