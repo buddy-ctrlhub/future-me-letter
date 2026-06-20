@@ -12,7 +12,7 @@ import { Capsule } from '@/lib/types'
 import { Button } from '@/components/ui/Button'
 import { formatDate, getCountdownText } from '@/lib/utils'
 import { ArrowLeft, Calendar, Send, Lock, KeyRound, Shield } from 'lucide-react'
-import { TimeKeyRitual } from '@/components/ritual/TimeKeyRitual'
+import { LockKeyRitual } from '@/components/ritual/LockKeyRitual'
 import { DustParticles } from '@/components/DustParticles'
 import { useHybridParallax } from '@/lib/parallax'
 
@@ -272,7 +272,7 @@ export default function CapsuleViewPage() {
                   exit={{ opacity: 0 }}
                   className="fixed inset-0 z-50 bg-[#0a0806]"
                 >
-                  <TimeKeyRitual
+                  <LockKeyRitual
                     mode="unlock"
                     onComplete={handleSealBreak}
                   />

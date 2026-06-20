@@ -10,7 +10,7 @@ import { Feather, Mail, ArrowRight, Lock, Clock, CheckCircle2, X, Mic, Image as 
 import { createClient } from '@/lib/supabase/client'
 import { BrandLogo } from '@/components/BrandLogo'
 import VoiceMemoRecorder from '@/components/VoiceMemoRecorder'
-import { TimeKeyRitual } from '@/components/ritual/TimeKeyRitual'
+import { LockKeyRitual } from '@/components/ritual/LockKeyRitual'
 import { DEV_USER, isDevPreviewMode } from '@/lib/dev-mode'
 
 import { useI18n } from '@/lib/i18n'
@@ -1177,7 +1177,7 @@ export function CapsuleEditorContent() {
               exit={{ opacity: 0 }}
               className="h-full w-full"
             >
-              <TimeKeyRitual
+              <LockKeyRitual
                 mode="seal"
                 deliveryDate={deliveryDate}
                 busy={isSealing}
