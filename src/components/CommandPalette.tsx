@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Home, KeyRound, LayoutDashboard, PenSquare, Search, X } from 'lucide-react'
+import { Modal } from '@/components/ui/overlay'
 import { useI18n } from '@/lib/i18n'
 
 type Action = {
@@ -34,36 +35,43 @@ export function CommandPalette() {
     })
   }, [query, actions])
 
+  // Cmd/Ctrl+K toggles; Escape, backdrop and focus handling come from <Modal>.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const isCmdK = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k'
-      if (isCmdK) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
         setOpen((prev) => !prev)
       }
-
-      if (event.key === 'Escape') setOpen(false)
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
-  const goTo = (href: string) => {
+  const close = () => {
     setOpen(false)
     setQuery('')
+  }
+
+  const goTo = (href: string) => {
+    close()
     router.push(href)
   }
 
-  if (!open) return null
-
   return (
-    <div className="fixed inset-0 z-[90] bg-black/35 backdrop-blur-sm p-4 sm:p-8">
-      <div className="max-w-2xl mx-auto rounded-2xl border border-white/40 bg-white/95 shadow-2xl overflow-hidden">
+    <Modal
+      open={open}
+      onClose={close}
+      align="top"
+      ariaLabel={t('cmdSearch')}
+      panelClassName="w-full max-w-2xl"
+      zIndexClassName="z-[90]"
+    >
+      <div className="rounded-2xl border border-white/40 bg-white/95 shadow-2xl overflow-hidden">
         <div className="flex items-center gap-3 border-b border-parchment-dark px-4 py-3">
           <Search className="w-4 h-4 text-ink-light" />
           <input
-            autoFocus
+            data-autofocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('cmdSearch')}
@@ -72,7 +80,7 @@ export function CommandPalette() {
           <button
             type="button"
             aria-label={t('cmdClose')}
-            onClick={() => setOpen(false)}
+            onClick={close}
             className="rounded-lg p-1.5 hover:bg-parchment"
           >
             <X className="w-4 h-4 text-ink-light" />
@@ -109,6 +117,6 @@ export function CommandPalette() {
           )}
         </div>
       </div>
-    </div>
+    </Modal>
   )
 }

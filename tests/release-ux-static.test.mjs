@@ -13,7 +13,7 @@ assert.match(dashboard, /canEditCapsule/, 'dashboard must keep the seal/edit loc
 assert.doesNotMatch(dashboard, /\bRocket\b/, 'dashboard must not use roadmap/deploy rocket language or iconography')
 
 // Home: public landing links the core pages and never exposes test mode.
-for (const route of ['/faq', '/privacy', '/dashboard']) {
+for (const route of ['/faq', '/privacy', '/auth', '/capsule/new']) {
   assert.match(home, new RegExp(`href="${route}"`), `home should link ${route}`)
 }
 assert.doesNotMatch(home, /dashboard\?test=1/, 'home must not link the dev test mode')

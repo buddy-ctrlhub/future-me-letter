@@ -115,7 +115,12 @@ export async function POST(request: NextRequest) {
 
     const token = generateMagicToken(email)
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.messagefutureme.xyz'
-    const magicLink = `${appUrl}/auth/magic?token=${encodeURIComponent(token)}`
+    // Optional post-login destination (e.g. back to a letter being sealed).
+    // Only same-site relative paths are accepted — no open redirects.
+    const next = typeof body?.next === 'string' && body.next.startsWith('/') && !body.next.startsWith('//')
+      ? body.next
+      : null
+    const magicLink = `${appUrl}/auth/magic?token=${encodeURIComponent(token)}${next ? `&next=${encodeURIComponent(next)}` : ''}`
 
     const resend = new Resend(apiKey)
     const { error } = await resend.emails.send({

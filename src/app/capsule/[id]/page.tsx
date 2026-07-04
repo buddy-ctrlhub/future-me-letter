@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/Button'
 import { formatDate, getCountdownText } from '@/lib/utils'
 import { ArrowLeft, Calendar, Send, Lock, KeyRound, Shield } from 'lucide-react'
 import { TimeKeyRitual } from '@/components/ritual/TimeKeyRitual'
+import { useScrollLock } from '@/components/ui/overlay'
 import { DustParticles } from '@/components/DustParticles'
 import { useHybridParallax } from '@/lib/parallax'
 
@@ -36,6 +37,7 @@ export default function CapsuleViewPage() {
 
   // Parallax ref for the paper — dezent (±5px), kein Lesen behindern
   const paperRef = useHybridParallax({ sensitivity: 0.02, maxOffset: 5, smoothing: 0.04 })
+
 
   useEffect(() => {
     const fetchCapsule = async () => {
@@ -108,6 +110,10 @@ export default function CapsuleViewPage() {
   const isFullyLocked = capsule?.status === 'scheduled' &&
     capsule && new Date() < new Date(capsule.delivery_date) &&
     capsule && new Date() < new Date(capsule.lock_preview_at)
+
+  // The unlock ritual covers the page full-screen — lock the page scroll
+  // behind it while it is up.
+  useScrollLock(!loading && !error && !!capsule && !isFullyLocked && isReady && !isSealBreaking && !isPrintMode)
 
   if (loading) {
     return (

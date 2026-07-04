@@ -45,6 +45,22 @@ npm run dev
 
 Öffne [http://localhost:8080](http://localhost:8080)
 
+### 5. Auth lokal (ohne Supabase-Session)
+
+Es gibt genau zwei Wege, die App zu benutzen:
+
+- **Produktion / echter Login:** Magic Link. Es gibt kein Passwort — die
+  E-Mail-Adresse ist das Konto. `/auth` schickt über Resend einen Link,
+  `/auth/magic` verifiziert ihn und setzt die Supabase-Session.
+- **Lokaler Dev-Preview:** Hänge `?test=1` an eine URL (z. B.
+  `http://localhost:8080/dashboard?test=1` oder `/capsule/new?test=1`).
+  Das aktiviert einen Demo-User mit Beispielbriefen — nur in
+  `NODE_ENV !== 'production'`, in Builds ist der Pfad tot.
+
+Gäste können ohne Login schreiben: Der Brief liegt in `localStorage`
+(`mfm-letter-draft`), die E-Mail wird erst beim Versiegeln erfragt und der
+Magic-Link führt mit `?restore=1` zurück in den Editor.
+
 ---
 
 ## 📁 Projektstruktur

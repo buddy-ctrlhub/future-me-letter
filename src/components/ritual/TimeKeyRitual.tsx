@@ -1,27 +1,46 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+/**
+ * TimeKeyRitual — the staged letter / envelope / wax-seal experience.
+ *
+ * Presentation only: every state transition, guard and timing decision
+ * lives in useRitualMachine. This component maps pointer gestures onto
+ * the machine and renders the envelope from the machine's progress.
+ */
+
+import { useEffect, useMemo, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Check } from 'lucide-react'
 import { useI18n } from '@/lib/i18n'
+import { playLockClickSound, triggerHaptic } from '@/lib/sounds'
 import {
-  playLockClickSound,
-  triggerHaptic,
-} from '@/lib/sounds'
-
-type RitualMode = 'seal' | 'unlock'
-type SealPhase = 'insert' | 'close' | 'stamp' | 'breakWax' | 'open' | 'pull' | 'done'
+  RitualMode,
+  RitualPhase,
+  SCRATCH_TRAVEL_PX,
+  useRitualMachine,
+} from './useRitualMachine'
 
 interface TimeKeyRitualProps {
   mode: RitualMode
   onComplete: () => void
+  /** Escape key backs out of the ritual (omit to make it uncancelable). */
+  onCancel?: () => void
   busy?: boolean
   className?: string
   deliveryDate?: string
 }
 
-function clamp(value: number) {
-  return Math.max(0, Math.min(1, value))
+/** Vertical drag distance (px) that equals full progress for a phase. */
+const DRAG_TRAVEL_PX = 120
+/** Pointer movement (px) under which a release still counts as a tap. */
+const TAP_SLOP_PX = 12
+
+/** Drag direction per phase: +1 = downward drag advances, -1 = upward. */
+const DRAG_DIRECTION: Partial<Record<RitualPhase, 1 | -1>> = {
+  insert: 1,
+  close: 1,
+  open: -1,
+  pull: -1,
 }
 
 function formatSealDate(dateValue: string | undefined, locale: string) {
@@ -39,220 +58,63 @@ function formatSealDate(dateValue: string | undefined, locale: string) {
 export function TimeKeyRitual({
   mode,
   onComplete,
+  onCancel,
   busy = false,
   className = '',
   deliveryDate,
 }: TimeKeyRitualProps) {
   const { locale, t } = useI18n()
-  const [phase, setPhase] = useState<SealPhase>(mode === 'seal' ? 'insert' : 'breakWax')
-  const [insertProgress, setInsertProgress] = useState(mode === 'seal' ? 0 : 1)
-  const [closeProgress, setCloseProgress] = useState(mode === 'seal' ? 0 : 1)
-  const [stampProgress, setStampProgress] = useState(mode === 'seal' ? 0 : 1)
-  const [pullProgress, setPullProgress] = useState(0)
-  const [waxScratchProgress, setWaxScratchProgress] = useState(0)
-  const [completed, setCompleted] = useState(false)
-  const startYRef = useRef(0)
-  const startXRef = useRef(0)
-  const lastWaxXRef = useRef(0)
-  const lastWaxYRef = useRef(0)
-  const movedRef = useRef(0)
-  const startInsertRef = useRef(insertProgress)
-  const startCloseRef = useRef(closeProgress)
-  const startPullRef = useRef(pullProgress)
-  const startScratchRef = useRef(waxScratchProgress)
-  const activePointerRef = useRef<number | null>(null)
-  const closeProgressRef = useRef(closeProgress)
-  const insertProgressRef = useRef(insertProgress)
-  const pullProgressRef = useRef(pullProgress)
-  const waxScratchRef = useRef(waxScratchProgress)
-  const phaseRef = useRef(phase)
-  // Keep refs in sync
-  closeProgressRef.current = closeProgress
-  insertProgressRef.current = insertProgress
-  pullProgressRef.current = pullProgress
-  waxScratchRef.current = waxScratchProgress
-  phaseRef.current = phase
 
-  const sealDate = useMemo(() => formatSealDate(deliveryDate, locale), [deliveryDate, locale])
-  const flapAngle = -142 + closeProgress * 142
-  const sealReady = phase === 'stamp' && stampProgress < 1
-  const sealed = stampProgress >= 1
-  const dragLayerActive = (mode === 'unlock' && (phase === 'open' || phase === 'pull')) || phase === 'insert' || phase === 'close'
-  // Unlock: once the flap opens, a sliver of paper rises into view so the user
-  // sees what to pull — but never while the envelope is still sealed.
-  const paperTranslate = mode === 'unlock'
-    ? 64 - (1 - closeProgress) * 46 - pullProgress * 68
-    : -56 + insertProgress * 88
-  const paperScale = mode === 'unlock'
-    ? 0.95 + pullProgress * 0.05
-    : 1 - insertProgress * 0.04
-  const topFlapOpen = 1 - closeProgress
-
-  const complete = useCallback(() => {
-    if (completed) return
-    setCompleted(true)
-    setPhase('done')
-    triggerHaptic('heavy')
-    setTimeout(onComplete, 650)
-  }, [completed, onComplete])
-
-  const stampSeal = useCallback(() => {
-    if (mode !== 'seal' || phase !== 'stamp' || busy || completed) return
-
-    playLockClickSound()
-    triggerHaptic('heavy')
-    setStampProgress(1)
-    setTimeout(complete, 760)
-  }, [busy, complete, completed, mode, phase])
-
-  const finishWaxBreak = useCallback(() => {
-    if (mode !== 'unlock' || phase !== 'breakWax' || busy || completed) return
-
-    playLockClickSound()
-    triggerHaptic('medium')
-    setWaxScratchProgress(1)
-    setStampProgress(0)
-    setTimeout(() => setPhase('open'), 180)
-  }, [busy, completed, mode, phase])
-
-  const updateWaxScratch = useCallback((nextProgress: number) => {
-    const next = clamp(nextProgress)
-    // Sync the ref immediately: pointer events arrive faster than re-renders,
-    // and each move accumulates on top of the latest value.
-    waxScratchRef.current = next
-    setWaxScratchProgress(next)
-
-    if (next >= 0.98) {
-      finishWaxBreak()
-    }
-  }, [finishWaxBreak])
-
-  const advanceCurrentGesture = useCallback(() => {
-    if (busy || completed) return
-
-    if (mode === 'unlock') {
-      if (phase === 'open') {
-        setCloseProgress(0)
-        triggerHaptic('light')
-        setPhase('pull')
-        return
-      }
-
-      if (phase === 'pull') {
-        setPullProgress(1)
+  const machine = useRitualMachine({
+    mode,
+    onComplete,
+    busy,
+    onPhaseComplete: (phase) => {
+      if (phase === 'insert' || phase === 'open') triggerHaptic('light')
+      else if (phase === 'close') triggerHaptic('medium')
+      else if (phase === 'breakWax') {
         playLockClickSound()
-        complete()
+        triggerHaptic('medium')
+      } else if (phase === 'stamp' || phase === 'pull') {
+        playLockClickSound()
+        triggerHaptic('heavy')
       }
-      return
-    }
+    },
+  })
+  const { phase, progress, completed } = machine
 
-    if (phase === 'insert') {
-      setInsertProgress(1)
-      triggerHaptic('light')
-      setPhase('close')
-      return
-    }
+  // ── Gesture controller ─────────────────────────────────────────────────
+  const activePointerRef = useRef<number | null>(null)
+  const startYRef = useRef(0)
+  const movedRef = useRef(0)
+  const startProgressRef = useRef(0)
+  const lastScratchXRef = useRef(0)
+  const lastScratchYRef = useRef(0)
 
-    if (phase === 'close') {
-      setCloseProgress(1)
-      triggerHaptic('medium')
-      setPhase('stamp')
-      return
-    }
-
-    if (phase === 'stamp') {
-      stampSeal()
-    }
-  }, [busy, complete, completed, mode, phase, stampSeal])
-
-  useEffect(() => {
-    setPhase(mode === 'seal' ? 'insert' : 'breakWax')
-    setInsertProgress(mode === 'seal' ? 0 : 1)
-    setCloseProgress(mode === 'seal' ? 0 : 1)
-    setStampProgress(mode === 'seal' ? 0 : 1)
-    setPullProgress(0)
-    setWaxScratchProgress(0)
-    setCompleted(false)
-  }, [mode])
+  const dragPhase = DRAG_DIRECTION[phase] ? (phase as 'insert' | 'close' | 'open' | 'pull') : null
+  const dragLayerActive = dragPhase !== null && !busy && !completed
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (busy || completed) return
 
     activePointerRef.current = event.pointerId
     startYRef.current = event.clientY
-    startXRef.current = event.clientX
     movedRef.current = 0
-    startInsertRef.current = insertProgress
-    startCloseRef.current = closeProgress
-    startPullRef.current = pullProgress
-    startScratchRef.current = waxScratchProgress
+    const current = machine.getPhase()
+    startProgressRef.current = current === 'done' ? 1 : machine.getProgress()[current]
     event.currentTarget.setPointerCapture(event.pointerId)
   }
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (activePointerRef.current !== event.pointerId || busy || completed) return
 
+    const direction = DRAG_DIRECTION[machine.getPhase()]
+    if (!direction) return
+
     const delta = event.clientY - startYRef.current
     movedRef.current = Math.max(movedRef.current, Math.abs(delta))
-
-    if (mode === 'unlock' && phase === 'open') {
-      setCloseProgress(clamp(startCloseRef.current + delta / 130))
-      return
-    }
-
-    if (mode === 'unlock' && phase === 'pull') {
-      setPullProgress(clamp(startPullRef.current - delta / 130))
-      return
-    }
-
-    if (phase === 'insert') {
-      setInsertProgress(clamp(startInsertRef.current + delta / 120))
-    }
-
-    if (phase === 'close') {
-      setCloseProgress(clamp(startCloseRef.current + delta / 120))
-    }
-  }
-
-  const onWaxPointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
-    if (busy || completed || mode !== 'unlock' || phase !== 'breakWax') return
-
-    activePointerRef.current = event.pointerId
-    startXRef.current = event.clientX
-    startYRef.current = event.clientY
-    lastWaxXRef.current = event.clientX
-    lastWaxYRef.current = event.clientY
-    movedRef.current = 0
-    startScratchRef.current = waxScratchProgress
-    event.currentTarget.setPointerCapture(event.pointerId)
-  }
-
-  const onWaxPointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
-    if (activePointerRef.current !== event.pointerId || busy || completed || mode !== 'unlock' || phase !== 'breakWax') return
-
-    // Accumulate the actual path length so natural back-and-forth scrubbing
-    // makes progress. Measuring from the start point made progress collapse
-    // whenever the finger swung back across the seal.
-    const dx = event.clientX - lastWaxXRef.current
-    const dy = event.clientY - lastWaxYRef.current
-    lastWaxXRef.current = event.clientX
-    lastWaxYRef.current = event.clientY
-    const step = Math.sqrt(dx * dx + dy * dy)
-    movedRef.current += step
-    updateWaxScratch(waxScratchRef.current + step / 170)
-  }
-
-  const onWaxPointerUp = (event: React.PointerEvent<HTMLButtonElement>) => {
-    if (activePointerRef.current !== event.pointerId) return
-
-    activePointerRef.current = null
-    event.currentTarget.releasePointerCapture(event.pointerId)
-
-    if (busy || completed || mode !== 'unlock' || phase !== 'breakWax') return
-
-    if (movedRef.current < 10) {
-      updateWaxScratch(waxScratchRef.current + 0.36)
-    }
+    const current = machine.getPhase() as 'insert' | 'close' | 'open' | 'pull'
+    machine.updateGesture(current, startProgressRef.current + (direction * delta) / DRAG_TRAVEL_PX)
   }
 
   const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -260,93 +122,120 @@ export function TimeKeyRitual({
 
     activePointerRef.current = null
     event.currentTarget.releasePointerCapture(event.pointerId)
-
     if (busy || completed) return
 
-    if (movedRef.current < 12) {
-      advanceCurrentGesture()
+    if (movedRef.current < TAP_SLOP_PX) {
+      machine.tapAdvance()
       return
     }
 
-    const currentPhase = phaseRef.current
-
-    if (mode === 'unlock') {
-      if (currentPhase === 'open') {
-        const next = closeProgressRef.current < 0.74 ? 0 : 1
-        setCloseProgress(next)
-        if (next === 0) {
-          triggerHaptic('light')
-          setPhase('pull')
-        }
-      }
-
-      if (currentPhase === 'pull') {
-        const next = pullProgressRef.current > 0.28 ? 1 : 0
-        setPullProgress(next)
-        if (next === 1) {
-          playLockClickSound()
-          complete()
-        }
-      }
-      return
-    }
-
-    if (currentPhase === 'insert') {
-      const next = insertProgressRef.current > 0.35 ? 1 : 0
-      setInsertProgress(next)
-      if (next === 1) {
-        triggerHaptic('light')
-        setPhase('close')
-      }
-      return
-    }
-
-    if (currentPhase === 'close') {
-      const next = closeProgressRef.current > 0.35 ? 1 : 0
-      setCloseProgress(next)
-      if (next === 1) {
-        triggerHaptic('medium')
-        setPhase('stamp')
-      }
-      return
-    }
-
-    if (phase === 'stamp' && movedRef.current < 18) {
-      stampSeal()
+    const current = machine.getPhase()
+    if (current !== 'done' && DRAG_DIRECTION[current]) {
+      machine.releaseGesture(current as 'insert' | 'close' | 'open' | 'pull')
     }
   }
 
-  const headline = mode === 'unlock'
+  // ── Wax-scratch controller (unlock, breakWax phase) ────────────────────
+  const onWaxPointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (busy || completed || machine.getPhase() !== 'breakWax') return
+
+    activePointerRef.current = event.pointerId
+    lastScratchXRef.current = event.clientX
+    lastScratchYRef.current = event.clientY
+    movedRef.current = 0
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  const onWaxPointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (activePointerRef.current !== event.pointerId || busy || completed) return
+    if (machine.getPhase() !== 'breakWax') return
+
+    // Accumulate real path length so natural back-and-forth scrubbing keeps
+    // making progress instead of collapsing when the finger swings back.
+    const dx = event.clientX - lastScratchXRef.current
+    const dy = event.clientY - lastScratchYRef.current
+    lastScratchXRef.current = event.clientX
+    lastScratchYRef.current = event.clientY
+    const step = Math.hypot(dx, dy)
+    movedRef.current += step
+    machine.updateGesture('breakWax', machine.getProgress().breakWax + step / SCRATCH_TRAVEL_PX)
+  }
+
+  const onWaxPointerUp = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (activePointerRef.current !== event.pointerId) return
+
+    activePointerRef.current = null
+    event.currentTarget.releasePointerCapture(event.pointerId)
+    if (busy || completed || machine.getPhase() !== 'breakWax') return
+
+    if (movedRef.current < TAP_SLOP_PX) {
+      machine.tapAdvance()
+    }
+  }
+
+  // ── Escape backs out (only while nothing is committed yet) ─────────────
+  useEffect(() => {
+    if (!onCancel) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !busy && !completed) onCancel()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onCancel, busy, completed])
+
+  // ── Derived visual values (view = pure function of machine progress) ───
+  const sealDate = useMemo(() => formatSealDate(deliveryDate, locale), [deliveryDate, locale])
+
+  const insertProgress = mode === 'seal' ? progress.insert : 1
+  const closeProgress = mode === 'seal' ? progress.close : 1 - progress.open
+  const stampProgress = mode === 'seal' ? progress.stamp : 1
+  const pullProgress = progress.pull
+  const waxScratchProgress = progress.breakWax
+
+  const topFlapOpen = 1 - closeProgress
+  const sealReady = phase === 'stamp' && stampProgress < 1
+  const paperTranslate = mode === 'unlock'
+    ? 64 - (1 - closeProgress) * 46 - pullProgress * 68
+    : -56 + insertProgress * 88
+  const paperScale = mode === 'unlock'
+    ? 0.95 + pullProgress * 0.05
+    : 1 - insertProgress * 0.04
+  // Unlock: the seal fades and slides aside as it is scratched loose.
+  const sealOpacity = mode === 'unlock'
     ? phase === 'breakWax'
-      ? t('ritualBreakWaxHeadline')
-      : phase === 'open'
-        ? t('ritualUnlockHeadline')
-        : phase === 'pull'
-          ? t('ritualPullLetterHeadline')
-          : t('ritualOpenDoneHeadline')
-    : phase === 'insert'
-      ? t('ritualInsertHeadline')
-      : phase === 'close'
-        ? t('ritualCloseHeadline')
-        : phase === 'stamp'
-          ? t('ritualStampHeadline')
-          : t('ritualDoneHeadline')
+      ? Math.max(0.18, 1 - waxScratchProgress * 0.9)
+      : 0
+    : stampProgress
+
+  const phaseText = (map: Partial<Record<RitualPhase, string>>) => map[phase] ?? ''
+
+  const headline = mode === 'unlock'
+    ? phaseText({
+        breakWax: t('ritualBreakWaxHeadline'),
+        open: t('ritualUnlockHeadline'),
+        pull: t('ritualPullLetterHeadline'),
+        done: t('ritualOpenDoneHeadline'),
+      })
+    : phaseText({
+        insert: t('ritualInsertHeadline'),
+        close: t('ritualCloseHeadline'),
+        stamp: t('ritualStampHeadline'),
+        done: t('ritualDoneHeadline'),
+      })
 
   const instruction = mode === 'unlock'
-    ? phase === 'breakWax'
-      ? t('ritualBreakWaxInstruction')
-      : phase === 'open'
-        ? t('ritualUnlockInstruction')
-        : phase === 'pull'
-          ? t('ritualPullLetterInstruction')
-          : t('ritualOpenDoneInstruction')
-    : phase === 'insert'
-      ? t('ritualInsertInstruction')
-      : phase === 'close'
-        ? t('ritualCloseInstruction')
-        : phase === 'stamp'
-          ? t('ritualStampInstruction')
-          : t('ritualDoneInstruction')
+    ? phaseText({
+        breakWax: t('ritualBreakWaxInstruction'),
+        open: t('ritualUnlockInstruction'),
+        pull: t('ritualPullLetterInstruction'),
+        done: t('ritualOpenDoneInstruction'),
+      })
+    : phaseText({
+        insert: t('ritualInsertInstruction'),
+        close: t('ritualCloseInstruction'),
+        stamp: t('ritualStampInstruction'),
+        done: t('ritualDoneInstruction'),
+      })
 
   return (
     <section
@@ -381,10 +270,6 @@ export function TimeKeyRitual({
             // so it never spills over the headline or the instruction footer.
             // Browsers without cq units ignore this and keep the class width.
             width: 'min(610px, 90cqw, 130cqh)',
-            ['--insert' as string]: insertProgress,
-            ['--close' as string]: closeProgress,
-            ['--stamp' as string]: stampProgress,
-            ['--flap-angle' as string]: `${flapAngle}deg`,
           }}
         >
           <div className="absolute bottom-[12%] left-[10%] h-[18%] w-[80%] rounded-full bg-black/45 blur-2xl" />
@@ -395,15 +280,14 @@ export function TimeKeyRitual({
             <div className="absolute left-[16%] top-[-22%] z-[4] h-[76%] w-[68%] overflow-hidden rounded-t-[4px]">
               <article
                 className="absolute inset-0 overflow-hidden rounded px-5 py-4 shadow-[0_10px_26px_rgba(46,31,17,.22)] sm:px-7 sm:py-5"
-                style={{ backgroundColor: 'var(--ritual-paper)' }}
                 style={{
                   transform: `translateY(${paperTranslate}%) scale(${paperScale})`,
-                  backgroundImage: `linear-gradient(90deg, rgba(94,72,43,.08) 1px, transparent 1px), linear-gradient(var(--ritual-paper), var(--ritual-paper-muted))`,
+                  backgroundImage: 'linear-gradient(90deg, rgba(94,72,43,.08) 1px, transparent 1px), linear-gradient(var(--ritual-paper), var(--ritual-paper-muted))',
                   backgroundSize: '28px 28px, auto',
                   opacity: mode === 'seal' ? Math.max(0, 1 - insertProgress * 1.2) : Math.min(1, 0.5 + pullProgress * 0.5),
                 }}
               >
-                <p className="mb-4 truncate font-serif text-lg sm:text-xl" style={{ color: 'var(--ritual-paper)' }}>{t('ritualLetterGreeting')}</p>
+                <p className="mb-4 truncate font-serif text-lg sm:text-xl" style={{ color: 'rgba(74, 52, 40, 0.85)' }}>{t('ritualLetterGreeting')}</p>
                 <div className="mb-3 h-2.5 w-[90%] rounded-full" style={{ backgroundColor: 'rgba(112, 92, 60, 0.2)' }} />
                 <div className="mb-3 h-2.5 w-[76%] rounded-full" style={{ backgroundColor: 'rgba(112, 92, 60, 0.2)' }} />
                 <div className="h-2.5 w-[84%] rounded-full" style={{ backgroundColor: 'rgba(112, 92, 60, 0.2)' }} />
@@ -419,6 +303,15 @@ export function TimeKeyRitual({
               }}
             />
 
+            {/* Crease shadow — deepens as the flap folds down, vanishes when open */}
+            <div
+              className="pointer-events-none absolute left-0 top-0 z-[8] h-[8%] w-full"
+              style={{
+                background: 'linear-gradient(180deg, rgba(58,40,18,.35), transparent)',
+                opacity: closeProgress,
+              }}
+            />
+
             <div
               data-testid="wax-stage"
               className="absolute left-0 top-0 z-[9] h-full w-full origin-top drop-shadow-2xl"
@@ -429,11 +322,24 @@ export function TimeKeyRitual({
                 pointerEvents: 'none',
               }}
             >
+              {/* Outer face of the flap */}
               <div
                 className="absolute inset-0 rounded-t-[6px]"
                 style={{
                   clipPath: 'polygon(0 0, 100% 0, 50% 50%)',
                   background: 'linear-gradient(180deg, rgba(255,255,255,.24), transparent 42%), linear-gradient(145deg, #f0e2c7, #bca174)',
+                  backfaceVisibility: 'hidden',
+                }}
+              />
+              {/* Inner face — visible while the flap stands open. Without it the
+                  flap simply vanished mid-rotation (backface-hidden, no back). */}
+              <div
+                className="absolute inset-0 rounded-t-[6px]"
+                style={{
+                  clipPath: 'polygon(0 0, 100% 0, 50% 50%)',
+                  background: 'linear-gradient(200deg, #e2cfa9, #b39a6c 70%)',
+                  boxShadow: 'inset 0 -6px 14px rgba(74,52,40,.25)',
+                  transform: 'rotateX(180deg)',
                   backfaceVisibility: 'hidden',
                 }}
               />
@@ -449,7 +355,7 @@ export function TimeKeyRitual({
                 data-testid="stamp-target"
                 aria-label={t('ritualStampAria')}
                 className="absolute left-1/2 top-1/2 z-[45] h-[clamp(76px,18vw,118px)] w-[clamp(76px,18vw,118px)] -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-[#701823]/50 bg-[#781724]/10 shadow-[0_0_0_10px_rgba(112,24,35,.04)] transition-transform active:scale-95"
-                onClick={stampSeal}
+                onClick={() => machine.tapAdvance()}
               />
             )}
 
@@ -504,11 +410,12 @@ export function TimeKeyRitual({
             >
               <motion.div
                 className="relative grid h-full w-full place-items-center text-center font-serif text-[clamp(11px,2.55vw,16px)] font-bold leading-tight"
-                style={{ color: 'var(--ritual-paper)' }}
                 initial={false}
                 animate={{
-                  opacity: mode === 'unlock' && phase === 'breakWax' ? Math.max(0.18, 1 - waxScratchProgress * 0.9) : stampProgress,
-                  scale: stampProgress ? [0.2, 1.13, 0.95, 1] : 0.72,
+                  opacity: sealOpacity,
+                  // The stamp "thud" keyframes belong to seal mode only; in unlock
+                  // the seal sits at rest so scratch updates never restart them.
+                  scale: mode === 'seal' ? (stampProgress >= 1 ? [0.2, 1.13, 0.95, 1] : 0.72) : 1,
                   rotate: mode === 'unlock' ? -waxScratchProgress * 18 : 0,
                   x: mode === 'unlock' ? waxScratchProgress * 34 : 0,
                   y: mode === 'unlock' && phase !== 'breakWax' ? -10 : -waxScratchProgress * 4,
@@ -551,10 +458,10 @@ export function TimeKeyRitual({
         <footer className="relative z-20 grid w-full max-w-3xl justify-items-center gap-4 text-center">
           <div className="h-1.5 w-[min(520px,88vw)] overflow-hidden rounded-full" style={{ backgroundColor: 'rgba(255, 255, 255, 0.2)' }}>
             <div
-              className="h-full rounded-full"
+              className="h-full rounded-full transition-[width] duration-150 ease-out"
               style={{
                 backgroundImage: 'linear-gradient(to right, var(--ritual-progress-light), var(--ritual-progress-dark))',
-                width: `${mode === 'seal' ? ((insertProgress + closeProgress + stampProgress) / 3) * 100 : ((waxScratchProgress + (1 - closeProgress) + pullProgress) / 3) * 100}%`,
+                width: `${machine.overallProgress * 100}%`,
               }}
             />
           </div>

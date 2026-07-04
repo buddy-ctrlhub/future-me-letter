@@ -108,7 +108,7 @@ export default function HomePage() {
 
             <div className="flex flex-col sm:flex-row items-start gap-3">
               <Link
-                href="/auth"
+                href="/capsule/new"
                 className="group inline-flex items-center justify-center gap-3 rounded-2xl bg-primary px-7 py-4 font-semibold text-white shadow-lg transition-all hover:bg-primary-light hover:shadow-xl hover:scale-[1.02] active:scale-[0.98]"
               >
                 <span>{t('homeStartNow')}</span>
@@ -198,7 +198,7 @@ export default function HomePage() {
               {t('homeFinalText')}
             </p>
             <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
-              <Link href="/auth" className="inline-flex items-center gap-3 rounded-2xl bg-gradient-to-br from-primary to-primary-light px-10 py-4 text-lg font-semibold text-white shadow-lg transition-all hover:scale-[1.02] hover:shadow-xl">
+              <Link href="/capsule/new" className="inline-flex items-center gap-3 rounded-2xl bg-gradient-to-br from-primary to-primary-light px-10 py-4 text-lg font-semibold text-white shadow-lg transition-all hover:scale-[1.02] hover:shadow-xl">
                 {t('homeFinalCta')}
                 <ArrowRight className={`h-5 w-5 ${dir === 'rtl' ? 'rtl-flip' : ''}`} />
               </Link>
@@ -215,7 +215,7 @@ export default function HomePage() {
             <Link href="/faq" className="hover:text-primary transition-colors">{t('navFaq')}</Link>
             <Link href="/privacy" className="hover:text-primary transition-colors">{t('navPrivacy')}</Link>
             <Link href="/impressum" className="hover:text-primary transition-colors">{t('navImpressum')}</Link>
-            <Link href="/dashboard" className="hover:text-primary transition-colors">{t('dashboard')}</Link>
+            <Link href="/auth" className="hover:text-primary transition-colors">{t('login')}</Link>
           </div>
           <p className="text-sm text-ink-muted">{t('homeFooter')}</p>
         </div>

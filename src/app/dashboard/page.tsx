@@ -7,7 +7,6 @@ import { useRouter } from 'next/navigation'
 import {
   Calendar,
   Clock,
-  Copy,
   Edit3,
   Eye,
   FileText,
@@ -16,11 +15,11 @@ import {
   Plus,
   Printer,
   Send,
-  Share2,
   Trash2,
 } from 'lucide-react'
 import { BrandLogo } from '@/components/BrandLogo'
 import { Button } from '@/components/ui/Button'
+import { Modal } from '@/components/ui/overlay'
 import { createDemoCapsules, DEV_USER, isDevPreviewMode } from '@/lib/dev-mode'
 import { useI18n } from '@/lib/i18n'
 import { createClient } from '@/lib/supabase/client'
@@ -56,7 +55,6 @@ export default function DashboardPage() {
   const [user, setUser] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null)
-  const [shareOpen, setShareOpen] = useState<string | null>(null)
   const [toast, setToast] = useState('')
   const supabase = createClient()
 
@@ -144,28 +142,6 @@ export default function DashboardPage() {
     setDeleteConfirm(null)
     setToast(t('dashDeleted'))
     window.setTimeout(() => setToast(''), 2500)
-  }
-
-  const getCapsuleUrl = (capsule: Capsule) => {
-    if (typeof window === 'undefined') return ''
-    return `${window.location.origin}/capsule/${capsule.id}`
-  }
-
-  const copyCapsuleLink = async (capsule: Capsule) => {
-    await navigator.clipboard?.writeText(getCapsuleUrl(capsule))
-    setToast(t('dashShareCopied') || 'Link kopiert.')
-    setShareOpen(null)
-    window.setTimeout(() => setToast(''), 2500)
-  }
-
-  const handleShareCapsule = async (capsule: Capsule) => {
-    const url = getCapsuleUrl(capsule)
-    if (navigator.share) {
-      await navigator.share({ title: capsule.title || 'Message Future Me', url })
-      setShareOpen(null)
-      return
-    }
-    await copyCapsuleLink(capsule)
   }
 
   const handlePrintCapsule = (capsuleId: string) => {
@@ -292,47 +268,44 @@ export default function DashboardPage() {
                           <Button variant="ghost" size="sm"><Edit3 className="h-4 w-4" /> <span className="hidden sm:inline">Edit</span></Button>
                         </Link>
                       )}
-                      <div className="relative">
-                        <Button variant="ghost" size="sm" onClick={() => setShareOpen(shareOpen === capsule.id ? null : capsule.id)}>
-                          <Share2 className="h-4 w-4" />
+                      {openable && (
+                        <Button variant="ghost" size="sm" onClick={() => handlePrintCapsule(capsule.id)} aria-label={t('dashPrintPdf')} title={t('dashPrintPdf')}>
+                          <Printer className="h-4 w-4" />
                         </Button>
-                        {shareOpen === capsule.id && (
-                          <div className="absolute right-0 top-10 z-20 w-48 rounded-2xl border border-[#EDE4D8] bg-white p-2 shadow-xl">
-                            <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-parchment" onClick={() => handleShareCapsule(capsule)}>
-                              <Share2 className="h-4 w-4" /> {t('dashShare')}
-                            </button>
-                            <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-parchment" onClick={() => copyCapsuleLink(capsule)}>
-                              <Copy className="h-4 w-4" /> {t('dashCopyLink')}
-                            </button>
-                            <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-parchment" onClick={() => handlePrintCapsule(capsule.id)}>
-                              <Printer className="h-4 w-4" /> {t('dashPrintPdf')}
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                      <Button variant="ghost" size="sm" onClick={() => setDeleteConfirm(capsule.id)}>
+                      )}
+                      <Button variant="ghost" size="sm" onClick={() => setDeleteConfirm(capsule.id)} aria-label={t('dashDeleteBtn')} title={t('dashDeleteBtn')}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
                   </div>
 
-                  {deleteConfirm === capsule.id && (
-                    <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4">
-                      <p className="mb-3 text-sm text-red-800">{t('dashDeleteConfirm')}</p>
-                      <div className="flex flex-wrap gap-2">
-                        <Button variant="secondary" size="sm" onClick={() => setDeleteConfirm(null)}>{t('dashCancelBtn')}</Button>
-                        <Button size="sm" className="bg-red-700 hover:bg-red-800" onClick={() => handleDelete(capsule.id)}>
-                          <Trash2 className="h-4 w-4" /> {t('dashDeleteBtn')}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
                 </article>
               )
             })}
           </section>
         )}
       </main>
+
+      {/* Delete confirmation — a real modal, consistent with every other overlay */}
+      <Modal
+        open={deleteConfirm !== null}
+        onClose={() => setDeleteConfirm(null)}
+        ariaLabel={t('dashDeleteConfirm')}
+        panelClassName="w-full max-w-sm"
+      >
+        <div className="w-full rounded-3xl border border-red-100 bg-[#FFFBF7] p-6">
+          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-50">
+            <Trash2 className="h-5 w-5 text-red-700" />
+          </div>
+          <p className="mb-5 text-sm leading-relaxed text-ink">{t('dashDeleteConfirm')}</p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setDeleteConfirm(null)}>{t('dashCancelBtn')}</Button>
+            <Button size="sm" className="bg-red-700 hover:bg-red-800" onClick={() => deleteConfirm && handleDelete(deleteConfirm)}>
+              <Trash2 className="h-4 w-4" /> {t('dashDeleteBtn')}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }

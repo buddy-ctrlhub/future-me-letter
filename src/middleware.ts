@@ -46,7 +46,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/dashboard?test=1', request.url))
   }
 
-  if (pathname.startsWith('/auth') && user && !pathname.includes('reset-password')) {
+  if (pathname.startsWith('/auth') && user) {
     return NextResponse.redirect(new URL('/dashboard', request.url))
   }
 

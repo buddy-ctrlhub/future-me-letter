@@ -14,7 +14,8 @@ export function LanguageSwitcher() {
   const { locale, setLocale } = useI18n()
 
   return (
-    <div className="fixed right-3 top-[76px] z-40 print:hidden md:right-5">
+    // Bottom corner: never collides with page headers or hero content.
+    <div className="fixed bottom-4 left-4 z-40 print:hidden">
       <div className="flex items-center rounded-xl border border-primary/15 bg-white/65 p-0.5 shadow-sm backdrop-blur-md">
         <div className="flex items-center gap-0.5">
           <div className="hidden h-8 w-8 items-center justify-center rounded-lg text-primary md:flex">

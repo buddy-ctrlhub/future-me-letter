@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import { ArrowLeft, ChevronDown, Feather } from 'lucide-react'
 import { BrandLogo } from '@/components/BrandLogo'
 import { useI18n } from '@/lib/i18n'
@@ -48,15 +48,18 @@ export default function FAQPage() {
             <motion.div key={index} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.05 }}
               className="rounded-2xl border overflow-hidden" style={{ background: '#FFFBF7', borderColor: openIndex === index ? '#722F37' : '#EDE4D8' }}>
               <button onClick={() => setOpenIndex(openIndex === index ? null : index)}
+                aria-expanded={openIndex === index}
                 className="w-full px-6 py-5 flex items-center justify-between text-left">
                 <span className="font-semibold text-lg pr-4" style={{ color: '#4A3428' }}>{t(item.q)}</span>
                 <ChevronDown className={`w-5 h-5 flex-shrink-0 transition-transform ${openIndex === index ? 'rotate-180' : ''}`} style={{ color: '#722F37' }} />
               </button>
-              {openIndex === index && (
-                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="px-6 pb-5">
-                  <p className="text-base leading-relaxed" style={{ color: '#6B5B4F' }}>{t(item.a)}</p>
-                </motion.div>
-              )}
+              <AnimatePresence initial={false}>
+                {openIndex === index && (
+                  <motion.div key="answer" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25, ease: 'easeInOut' }} className="overflow-hidden">
+                    <p className="px-6 pb-5 text-base leading-relaxed" style={{ color: '#6B5B4F' }}>{t(item.a)}</p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </motion.div>
           ))}
         </div>

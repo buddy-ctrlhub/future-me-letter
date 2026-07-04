@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Feather, Mail, ArrowRight, Lock, Clock, CheckCircle2, X, Mic, Image as ImageIcon, Upload, Video, Type, Eye, Star } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { Modal, useDismiss, useScrollLock } from '@/components/ui/overlay'
 import { BrandLogo } from '@/components/BrandLogo'
 import VoiceMemoRecorder from '@/components/VoiceMemoRecorder'
 import { TimeKeyRitual } from '@/components/ritual/TimeKeyRitual'
@@ -39,15 +40,31 @@ export function CapsuleEditorContent() {
   const [savingDraft, setSavingDraft] = useState(false)
   const [showFontPicker, setShowFontPicker] = useState(false)
   const [showMoodPicker, setShowMoodPicker] = useState(false)
+  const [showPreview, setShowPreview] = useState(false)
+  // Guest flow: write first, connect an email only at sealing time.
+  const [showGuestEmail, setShowGuestEmail] = useState(false)
+  const [guestEmail, setGuestEmail] = useState('')
+  const [guestSending, setGuestSending] = useState(false)
+  const [guestSent, setGuestSent] = useState(false)
+  const [guestError, setGuestError] = useState('')
+  const [restoredNotice, setRestoredNotice] = useState(false)
   const [showOptionalTools, setShowOptionalTools] = useState(true)
   const [calendarMonth, setCalendarMonth] = useState(() => new Date())
   const dateSectionRef = useRef<HTMLElement | null>(null)
   const sealSectionRef = useRef<HTMLDivElement | null>(null)
+  const moodPickerRef = useRef<HTMLDivElement | null>(null)
+  const fontPickerRef = useRef<HTMLDivElement | null>(null)
   const guidedToDateRef = useRef(false)
   const guidedToSealRef = useRef(false)
   
   const supabase = createClient()
-  
+
+  // Dropdowns close on Escape and on any press outside their panel.
+  useDismiss({ open: showMoodPicker, onClose: () => setShowMoodPicker(false), insideRef: moodPickerRef })
+  useDismiss({ open: showFontPicker, onClose: () => setShowFontPicker(false), insideRef: fontPickerRef })
+  // The full-screen sealing ritual blocks the page behind it.
+  useScrollLock(showSealingRitual)
+
   const moods = [
     { emoji: '😊', label: t('moodHappy'), color: '#10B981' },
     { emoji: '😌', label: t('moodCalm'), color: '#3B82F6' },
@@ -183,12 +200,13 @@ export function CapsuleEditorContent() {
           setUser(DEV_USER)
           return
         }
-        router.push('/auth')
+        // Guests write first — the email is asked for at sealing time.
+        setUser(null)
         return
       }
 
       setUser(user)
-      
+
       if (draftId) {
         const { data, error } = await (supabase
           .from('capsules') as any)
@@ -214,6 +232,56 @@ export function CapsuleEditorContent() {
     
     checkUser()
   }, [supabase, router, draftId, searchParams])
+
+  // ── Local draft (guest flow) ──────────────────────────────────────────
+  // Guests write without an account; the letter lives in localStorage until
+  // it is sealed. After the magic-link round trip (?restore=1) it is put
+  // back so the user can finish sealing with one tap.
+  const LOCAL_DRAFT_KEY = 'mfm-letter-draft'
+
+  useEffect(() => {
+    if (draftId) return
+    try {
+      const raw = localStorage.getItem(LOCAL_DRAFT_KEY)
+      if (!raw) return
+      const draft = JSON.parse(raw)
+      if (draft.title) setTitle(draft.title)
+      if (draft.content) setContent(draft.content)
+      if (draft.deliveryDate) {
+        setDeliveryDate(draft.deliveryDate)
+        const selected = new Date(`${draft.deliveryDate}T12:00:00`)
+        if (!Number.isNaN(selected.getTime())) {
+          setCalendarMonth(new Date(selected.getFullYear(), selected.getMonth(), 1))
+        }
+      }
+      if (draft.deliveryTime) setDeliveryTime(draft.deliveryTime)
+      if (draft.selectedMood) setSelectedMood(draft.selectedMood)
+      if (draft.fontStyle) setFontStyle(draft.fontStyle)
+      if (searchParams.get('restore') === '1') setRestoredNotice(true)
+    } catch {
+      // A malformed draft must never block writing a new letter.
+    }
+    // Restore exactly once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    if (draftId) return
+    const timer = window.setTimeout(() => {
+      try {
+        if (!content.trim() && !title.trim()) {
+          localStorage.removeItem(LOCAL_DRAFT_KEY)
+          return
+        }
+        localStorage.setItem(LOCAL_DRAFT_KEY, JSON.stringify({
+          title, content, deliveryDate, deliveryTime, selectedMood, fontStyle,
+        }))
+      } catch {
+        // Quota errors etc. — writing continues, persistence is best-effort.
+      }
+    }, 400)
+    return () => window.clearTimeout(timer)
+  }, [title, content, deliveryDate, deliveryTime, selectedMood, fontStyle, draftId])
 
   useEffect(() => {
     if (guidedToDateRef.current || !content.trim() || deliveryDate) return
@@ -293,11 +361,6 @@ export function CapsuleEditorContent() {
   }
 
   const prepareSealRitual = () => {
-    if (!user) {
-      alert(t('login'))
-      return
-    }
-
     if (!content.trim()) {
       setError(t('editorNeedMessage'))
       return
@@ -318,13 +381,42 @@ export function CapsuleEditorContent() {
     setShowSealingRitual(true)
   }
 
+  // Send the guest's letter address: a magic link that brings them straight
+  // back here (?restore=1) to finish sealing with their account attached.
+  const sendGuestLink = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setGuestError('')
+
+    const trimmed = guestEmail.trim()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setGuestError(t('authErrorEmail'))
+      return
+    }
+
+    setGuestSending(true)
+    try {
+      const res = await fetch('/api/auth/send-magic-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: trimmed, language: locale, next: '/capsule/new?restore=1' }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || t('authSendError'))
+      setGuestSent(true)
+    } catch (err: any) {
+      setGuestError(err.message || t('authSendError'))
+    } finally {
+      setGuestSending(false)
+    }
+  }
+
   // Seal capsule
   const sealCapsule = async () => {
     if (!user) {
-      alert(t('login'))
+      setShowGuestEmail(true)
       return
     }
-    
+
     if (!content.trim()) {
       setError(t('editorNeedMessage'))
       return
@@ -383,11 +475,9 @@ export function CapsuleEditorContent() {
 
       if (updateError) throw updateError
 
+      // The letter is safely sealed on the server — the local copy is done.
+      try { localStorage.removeItem(LOCAL_DRAFT_KEY) } catch {}
       setShowSuccess(true)
-      
-      setTimeout(() => {
-        router.push('/dashboard')
-      }, 2000)
     } catch (err: any) {
       setError(err.message || t('editorSealError'))
     } finally {
@@ -485,19 +575,23 @@ export function CapsuleEditorContent() {
       {/* Header */}
       <header className="sticky top-0 z-40 border-b backdrop-blur-md" style={{ background: 'rgba(255, 251, 247, 0.9)', borderColor: '#EDE4D8' }}>
         <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
-          <Link href='/dashboard' className="flex items-center gap-2" style={{ color: '#6B5B4F' }}>
+          <Link href={user ? '/dashboard' : '/'} className="flex items-center gap-2" style={{ color: '#6B5B4F' }}>
             <ArrowRight className={`w-5 h-5 rotate-180 ${dir === 'rtl' ? 'rtl-flip' : ''}`} />
             <span className="text-sm">{t('editorBack')}</span>
           </Link>
           <BrandLogo size="sm" showText={false} />
-          <Button 
-            variant="ghost" 
-            size="sm" 
-            onClick={saveDraft}
-            disabled={savingDraft}
-          >
-            {savingDraft ? t('editorSaving') : t('editorSaveDraft')}
-          </Button>
+          {user ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={saveDraft}
+              disabled={savingDraft}
+            >
+              {savingDraft ? t('editorSaving') : t('editorSaveDraft')}
+            </Button>
+          ) : (
+            <span className="w-20" aria-hidden />
+          )}
         </div>
       </header>
 
@@ -535,6 +629,21 @@ export function CapsuleEditorContent() {
             </div>
             </div>
           </div>
+
+          {/* Restored after magic-link round trip */}
+          <AnimatePresence>
+            {restoredNotice && (
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="mb-6 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4"
+              >
+                <CheckCircle2 className="h-5 w-5 shrink-0" style={{ color: '#059669' }} />
+                <p className="text-sm" style={{ color: '#065F46' }}>{t('guestDraftRestored')}</p>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Error */}
           <AnimatePresence>
@@ -580,6 +689,8 @@ export function CapsuleEditorContent() {
                 <div className="flex items-center gap-1">
                   {/* Mood Button */}
                   <button
+                    data-dismiss-ignore
+                    aria-expanded={showMoodPicker}
                     onClick={() => setShowMoodPicker(!showMoodPicker)}
                     className="p-2 rounded-lg transition-all hover:bg-gray-100"
                     title={t('editorMoodToggle')}
@@ -593,6 +704,8 @@ export function CapsuleEditorContent() {
                   
                   {/* Font Button */}
                   <button
+                    data-dismiss-ignore
+                    aria-expanded={showFontPicker}
                     onClick={() => setShowFontPicker(!showFontPicker)}
                     className="p-2 rounded-lg transition-all hover:bg-gray-100"
                     title={t('editorFontToggle')}
@@ -607,7 +720,7 @@ export function CapsuleEditorContent() {
               
               {/* Mood Picker Dropdown */}
               {showMoodPicker && (
-                <div className="mb-3 p-3 rounded-xl" style={{ background: '#FFFBF7', border: '1px solid #EDE4D8' }}>
+                <div ref={moodPickerRef} className="mb-3 p-3 rounded-xl" style={{ background: '#FFFBF7', border: '1px solid #EDE4D8' }}>
                   <p className="text-xs mb-2" style={{ color: '#6B5B4F' }}>{t('editorMoodQuestion')}</p>
                   <div className="flex flex-wrap gap-2">
                     {moods.map((mood) => (
@@ -642,7 +755,7 @@ export function CapsuleEditorContent() {
               
               {/* Font Picker Dropdown */}
               {showFontPicker && (
-                <div className="mb-3 p-3 rounded-xl" style={{ background: '#FFFBF7', border: '1px solid #EDE4D8' }}>
+                <div ref={fontPickerRef} className="mb-3 p-3 rounded-xl" style={{ background: '#FFFBF7', border: '1px solid #EDE4D8' }}>
                   <p className="text-xs mb-2" style={{ color: '#6B5B4F' }}>{t('editorFontToggle')}</p>
                   <div className="space-y-2">
                     {fontStyles.map((font) => (
@@ -1047,9 +1160,15 @@ export function CapsuleEditorContent() {
                     setError(t('editorNeedDate'))
                     return
                   }
-                  // Show preview inline - we'll toggle a preview section
-                  document.getElementById('preview-section')?.scrollIntoView({ behavior: 'smooth' })
+                  const next = !showPreview
+                  setShowPreview(next)
+                  if (next) {
+                    window.setTimeout(() => {
+                      document.getElementById('preview-section')?.scrollIntoView({ behavior: 'smooth' })
+                    }, 60)
+                  }
                 }}
+                aria-expanded={showPreview}
                 data-testid="preview-toggle"
                 className="mfm-pressable flex-1 px-4 sm:px-6 py-4 rounded-xl border-2 font-medium transition-all flex items-center justify-center gap-2"
                 style={{ 
@@ -1080,8 +1199,8 @@ export function CapsuleEditorContent() {
               </Button>
             </div>
 
-            {/* Preview Section */}
-            {content.trim() && deliveryDate && (
+            {/* Preview Section — shown only when the user asks for it */}
+            {showPreview && content.trim() && deliveryDate && (
               <div id="preview-section" className="mt-6 p-6 rounded-2xl border-2" style={{ background: '#FFFBF7', borderColor: '#722F37' }}>
                 <div className="flex items-center gap-2 mb-4">
                   <Eye className="w-5 h-5" style={{ color: '#722F37' }} />
@@ -1171,41 +1290,84 @@ export function CapsuleEditorContent() {
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 bg-[#0a0806]"
           >
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="h-full w-full"
-            >
-              <TimeKeyRitual
-                mode="seal"
-                deliveryDate={deliveryDate}
-                busy={isSealing}
-                onComplete={() => {
-                  setShowSealingRitual(false)
-                  sealCapsule()
-                }}
-              />
-            </motion.div>
+            <TimeKeyRitual
+              mode="seal"
+              deliveryDate={deliveryDate}
+              busy={isSealing}
+              onComplete={() => {
+                setShowSealingRitual(false)
+                sealCapsule()
+              }}
+              onCancel={() => setShowSealingRitual(false)}
+            />
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Success Modal */}
-      <AnimatePresence>
-        {showSuccess && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 flex items-center justify-center z-50 p-4"
-            style={{ background: 'rgba(0, 0, 0, 0.5)' }}
-          >
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="w-full max-w-md rounded-3xl p-8 text-center"
+      {/* Guest email — the letter's return address, asked at sealing time */}
+      <Modal
+        open={showGuestEmail}
+        onClose={() => { if (!guestSending) setShowGuestEmail(false) }}
+        ariaLabel={t('guestSealTitle')}
+        panelClassName="w-full max-w-md"
+        closeOnBackdrop={!guestSent}
+      >
+        <div className="w-full rounded-3xl p-8" style={{ background: '#FFFBF7' }}>
+          {guestSent ? (
+            <div className="text-center">
+              <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full" style={{ background: '#D1FAE5' }}>
+                <Mail className="h-9 w-9" style={{ color: '#059669' }} />
+              </div>
+              <h2 className="mb-2 text-2xl font-bold" style={{ color: '#4A3428' }}>{t('guestSealSentTitle')}</h2>
+              <p className="text-sm leading-relaxed" style={{ color: '#6B5B4F' }}>
+                {t('guestSealSentText', { email: guestEmail.trim() })}
+              </p>
+            </div>
+          ) : (
+            <>
+              <h2 className="mb-2 text-2xl font-bold" style={{ color: '#4A3428' }}>{t('guestSealTitle')}</h2>
+              <p className="mb-6 text-sm leading-relaxed" style={{ color: '#6B5B4F' }}>{t('guestSealText')}</p>
+              <form onSubmit={sendGuestLink} className="space-y-4">
+                <Input
+                  id="guest-email"
+                  data-testid="guest-email"
+                  type="email"
+                  autoComplete="email"
+                  label={t('authEmailLabel')}
+                  placeholder={t('authEmailPlaceholder')}
+                  value={guestEmail}
+                  onChange={(e) => setGuestEmail(e.target.value)}
+                />
+                {guestError && (
+                  <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm" style={{ color: '#B91C1C' }}>
+                    {guestError}
+                  </p>
+                )}
+                <Button
+                  type="submit"
+                  data-testid="guest-email-submit"
+                  className="mfm-pressable w-full"
+                  disabled={guestSending}
+                  loading={guestSending}
+                >
+                  <Mail className="h-5 w-5" />
+                  {t('guestSealSend')}
+                </Button>
+              </form>
+            </>
+          )}
+        </div>
+      </Modal>
+
+      {/* Success Modal — dismissing it goes straight to the dashboard */}
+      <Modal
+        open={showSuccess}
+        onClose={() => router.push('/dashboard')}
+        ariaLabel={t('editorSuccessTitle')}
+        panelClassName="w-full max-w-md"
+      >
+            <div
+              className="w-full rounded-3xl p-8 text-center"
               style={{ background: '#FFFBF7' }}
             >
               <div className="w-20 h-20 rounded-full mx-auto mb-6 flex items-center justify-center" style={{ background: '#D1FAE5' }}>
@@ -1226,25 +1388,13 @@ export function CapsuleEditorContent() {
                 <Mail className="w-5 h-5" />
                 {t('editorOverview')}
               </Button>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </div>
+      </Modal>
     </div>
   )
 }
 
 // ─── AI Assistant Button ──────────────────────────────────────────────────
-
-function SparklesIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="#722F37" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M9.813 15.904L9 18l-1.06-3.06L5 14l2.94-1.06L9 10l.813 2.94L12.75 14l-2.937.904z" />
-      <path d="M16.5 5.5l.532 1.968L19 8l-1.968.532L16.5 10.5l-.532-1.968L14 8l1.968-.532L16.5 5.5z" />
-      <path d="M12.5 16.5l.319 1.181L14 18l-1.181.319-.319 1.181-.319-1.181L11 18l1.181-.319.319-1.181z" />
-    </svg>
-  )
-}
 
 function AIAssistButton({ content, setContent }: { content: string; setContent: (v: string) => void }) {
   const { t, locale } = useI18n()
@@ -1318,24 +1468,23 @@ function AIAssistButton({ content, setContent }: { content: string; setContent: 
       )}
 
       {/* Result Modal */}
-      {showResult && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.5)' }}>
-          <motion.div
-            initial={{ scale: 0.95, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            className="w-full max-w-lg rounded-2xl p-6" style={{ background: '#FFFBF7' }}
-          >
-            <p className="text-sm font-semibold text-primary mb-3">{t('aiSuggestion')}</p>
-            <div className="p-4 rounded-xl text-sm leading-relaxed whitespace-pre-wrap" style={{ background: '#F5EDE4', color: '#4A3428', maxHeight: '300px', overflow: 'auto' }}>
-              {resultText}
-            </div>
-            <div className="flex gap-2 mt-4">
-              <Button size="sm" onClick={applyResult}>{t('aiApply')}</Button>
-              <Button variant="secondary" size="sm" onClick={() => setShowResult(false)}>{t('aiDiscard')}</Button>
-            </div>
-          </motion.div>
+      <Modal
+        open={showResult}
+        onClose={() => setShowResult(false)}
+        ariaLabel={t('aiSuggestion')}
+        panelClassName="w-full max-w-lg"
+      >
+        <div className="w-full rounded-2xl p-6" style={{ background: '#FFFBF7' }}>
+          <p className="text-sm font-semibold text-primary mb-3">{t('aiSuggestion')}</p>
+          <div className="p-4 rounded-xl text-sm leading-relaxed whitespace-pre-wrap" style={{ background: '#F5EDE4', color: '#4A3428', maxHeight: '300px', overflow: 'auto' }}>
+            {resultText}
+          </div>
+          <div className="flex gap-2 mt-4">
+            <Button size="sm" onClick={applyResult}>{t('aiApply')}</Button>
+            <Button variant="secondary" size="sm" onClick={() => setShowResult(false)}>{t('aiDiscard')}</Button>
+          </div>
         </div>
-      )}
+      </Modal>
     </>
   )
 }

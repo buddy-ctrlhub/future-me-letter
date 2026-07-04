@@ -20,7 +20,7 @@ assert.match(layout, /LanguageSwitcher/, 'layout must render LanguageSwitcher')
 
 const switcher = read('src/components/LanguageSwitcher.tsx')
 assert.doesNotMatch(switcher, /bottom-4 left-1\/2/, 'mobile language switcher must not float over the main product content')
-assert.match(switcher, /right-3 top-\[76px\]/, 'mobile language switcher should stay below the header, not over product controls')
+assert.match(switcher, /bottom-4 left-4/, 'language switcher lives in the bottom corner where it never collides with headers or heroes')
 
 const home = read('src/app/page.tsx')
 assert.match(home, /useI18n/, 'home must use translations')

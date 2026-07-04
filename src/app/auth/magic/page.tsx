@@ -47,10 +47,15 @@ function MagicLinkHandler() {
             localStorage.setItem('sb-mspdbqsrzgncrmbtzjse-auth-token', JSON.stringify(data.session))
           }
 
-          // Wait a tick for cookies/storage to persist before dashboard reads it.
+          // Wait a tick for cookies/storage to persist before the next page reads it.
           await new Promise(r => setTimeout(r, 300))
           setStatus('success')
-          setTimeout(() => { window.location.replace('/dashboard') }, 500)
+          // Same-site relative destinations only — everything else lands on the dashboard.
+          const nextParam = searchParams.get('next')
+          const destination = nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')
+            ? nextParam
+            : '/dashboard'
+          setTimeout(() => { window.location.replace(destination) }, 500)
         } else {
           setStatus('error')
           setErrorMsg(data.error || t('magicExpired'))

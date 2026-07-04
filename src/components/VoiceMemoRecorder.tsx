@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Mic, Square, X, Play, Pause, Trash2, Check } from 'lucide-react'
+import { Mic, Square, X, Play, Trash2, Check } from 'lucide-react'
+import { useDismiss } from '@/components/ui/overlay'
 import { useI18n } from '@/lib/i18n'
 
 interface VoiceMemoRecorderProps {
@@ -23,8 +24,25 @@ export default function VoiceMemoRecorder({ isOpen, onClose, onSave }: VoiceMemo
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const timerRef = useRef<NodeJS.Timeout | null>(null)
   const chunksRef = useRef<Blob[]>([])
+  const panelRef = useRef<HTMLDivElement | null>(null)
 
   const [permState, setPermState] = useState<'unknown' | 'granted' | 'denied' | 'prompt'>('unknown')
+
+  // Escape closes the panel; outside clicks stay enabled for the editor
+  // (it's a docked panel, not a blocking modal), so no outside-press close.
+  useDismiss({ open: isOpen, onClose, insideRef: panelRef, closeOnOutsidePress: false })
+
+  // One object URL per recording, revoked when it changes — creating a new
+  // URL on every render leaked memory and reset playback position.
+  const recordedUrl = useMemo(
+    () => (recordedBlob ? URL.createObjectURL(recordedBlob) : null),
+    [recordedBlob]
+  )
+  useEffect(() => {
+    return () => {
+      if (recordedUrl) URL.revokeObjectURL(recordedUrl)
+    }
+  }, [recordedUrl])
 
   useEffect(() => {
     if (!navigator.permissions?.query) return
@@ -120,23 +138,37 @@ export default function VoiceMemoRecorder({ isOpen, onClose, onSave }: VoiceMemo
     return `${mins}:${secs.toString().padStart(2, '0')}`
   }
 
+  // Closing the panel must never leave the microphone running.
+  useEffect(() => {
+    if (isOpen) return
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop()
+    }
+    setIsRecording(false)
+    if (timerRef.current) clearInterval(timerRef.current)
+  }, [isOpen])
+
   // Cleanup on unmount
   useEffect(() => {
     return () => {
       if (timerRef.current) {
         clearInterval(timerRef.current)
       }
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop()
+      }
     }
   }, [])
 
-  if (!isOpen) return null
-
   return (
     <AnimatePresence>
+      {isOpen && (
       <motion.div
+        ref={panelRef}
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 20 }}
+        transition={{ duration: 0.22, ease: 'easeOut' }}
         className="fixed bottom-6 right-6 w-80 max-w-[calc(100vw-3rem)] rounded-2xl shadow-2xl z-50 overflow-hidden"
         style={{ background: '#FFFBF7', border: '1px solid #EDE4D8' }}
       >
@@ -178,9 +210,9 @@ export default function VoiceMemoRecorder({ isOpen, onClose, onSave }: VoiceMemo
             <div className="space-y-4">
               {/* Audio Player */}
               <div className="rounded-xl p-4" style={{ background: '#F5EDE4' }}>
-                <audio 
-                  ref={audioRef} 
-                  src={URL.createObjectURL(recordedBlob)}
+                <audio
+                  ref={audioRef}
+                  src={recordedUrl ?? undefined}
                   onEnded={() => setIsPlaying(false)}
                 />
                 <div className="flex items-center gap-4">
@@ -270,6 +302,7 @@ export default function VoiceMemoRecorder({ isOpen, onClose, onSave }: VoiceMemo
           )}
         </div>
       </motion.div>
+      )}
     </AnimatePresence>
   )
 }
