@@ -289,7 +289,7 @@ export default function DashboardPage() {
                       )}
                       {editable && (
                         <Link href={capsule.status === 'draft' ? `/capsule/new?draft=${capsule.id}` : `/capsule/new?edit=${capsule.id}`}>
-                          <Button variant="ghost" size="sm"><Edit3 className="h-4 w-4" /> <span className="hidden sm:inline">Edit</span></Button>
+                          <Button variant="ghost" size="sm"><Edit3 className="h-4 w-4" /> <span className="hidden sm:inline">{t('editorEdit')}</span></Button>
                         </Link>
                       )}
                       <div className="relative">

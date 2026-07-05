@@ -12,7 +12,7 @@
     "test:visual": "node tests/visual-smoke-e2e.mjs",
     "test": "npm run test:static && npm run build",
     "test:all": "npm run test:static && npm run build && npm run test:e2e && npm run test:visual",
-    "test:hater": "node tests/hater-17-simulation.mjs"
+    "test:hater": "node tests/qa-hater-test.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^9.108.3",
@@ -22,7 +22,6 @@
     "@tiptap/extension-placeholder": "2.1.0",
     "@tiptap/react": "2.1.0",
     "@tiptap/starter-kit": "2.1.0",
-    "autoprefixer": "^10.5.0",
     "clsx": "2.1.0",
     "date-fns": "3.0.0",
     "framer-motion": "11.0.0",

@@ -58,6 +58,14 @@ const config: Config = {
           ivory: "#F9F3E6",
         },
       },
+      // 100dvh statt 100vh: verhindert Höhen-Sprünge durch die mobile URL-Leiste
+      // (Fallback für Browser ohne dvh-Support steht in globals.css)
+      minHeight: {
+        screen: "100dvh",
+      },
+      height: {
+        screen: "100dvh",
+      },
       fontFamily: {
         sans: ["Segoe UI", "system-ui", "-apple-system", "sans-serif"],
         serif: ["Cormorant Garamond", "Georgia", "serif"],

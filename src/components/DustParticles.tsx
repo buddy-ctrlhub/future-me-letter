@@ -56,6 +56,8 @@ export function DustParticles({
   const animationRef = useRef<number | null>(null)
   const startTimeRef = useRef<number | null>(null)
   const hasTriggeredRef = useRef(false)
+  // Logische Zeichenfläche (CSS-Pixel) — Canvas-Puffer läuft DPR-skaliert
+  const sizeRef = useRef({ width: 0, height: 0 })
 
   const spawnParticles = useCallback((width: number, height: number, centerX: number, centerY: number) => {
     const particles: Particle[] = []
@@ -95,8 +97,9 @@ export function DustParticles({
     const progress = Math.min(elapsed / duration, 1)
 
     // Clear with fade effect (trails)
+    const { width, height } = sizeRef.current
     ctx.fillStyle = 'rgba(253, 248, 243, 0.15)'
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.fillRect(0, 0, width, height)
 
     const particles = particlesRef.current
 
@@ -130,7 +133,7 @@ export function DustParticles({
       animationRef.current = requestAnimationFrame(animate)
     } else {
       // Clear canvas completely
-      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      ctx.clearRect(0, 0, width, height)
     }
   }, [duration])
 
@@ -141,17 +144,26 @@ export function DustParticles({
     const canvas = canvasRef.current
     if (!canvas) return
 
-    const rect = canvas.getBoundingClientRect()
-    const centerX = canvas.width / 2
-    const centerY = canvas.height * 0.7 // Start from bottom
+    // Reduzierte Bewegung respektieren — Staub ist reine Dekoration
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
-    // Clear previous
+    // Canvas scharf auf echte Anzeigegröße × Gerätepixel skalieren
+    const rect = canvas.getBoundingClientRect()
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    canvas.width = Math.max(1, Math.round(rect.width * dpr))
+    canvas.height = Math.max(1, Math.round(rect.height * dpr))
+    sizeRef.current = { width: rect.width, height: rect.height }
+
+    const centerX = rect.width / 2
+    const centerY = rect.height * 0.7 // Start from bottom
+
     const ctx = canvas.getContext('2d')
     if (ctx) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.clearRect(0, 0, rect.width, rect.height)
     }
 
-    spawnParticles(canvas.width, canvas.height, centerX, centerY)
+    spawnParticles(rect.width, rect.height, centerX, centerY)
     startTimeRef.current = null
 
     if (animationRef.current) {
@@ -191,8 +203,6 @@ export function DustParticles({
     >
       <canvas
         ref={canvasRef}
-        width={800}
-        height={600}
         style={{
           width: '100%',
           height: '100%',

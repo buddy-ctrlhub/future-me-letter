@@ -766,7 +766,7 @@ export function CapsuleEditorContent() {
                         onClick={() => shiftCalendarMonth(-1)}
                         className="grid h-9 w-9 place-items-center rounded-full border text-lg transition hover:bg-white"
                         style={{ borderColor: '#E7D8C1', color: '#4A3428' }}
-                        aria-label="Previous month"
+                        aria-label={t('editorPrevMonth')}
                       >
                         {dir === 'rtl' ? '›' : '‹'}
                       </button>
@@ -782,7 +782,7 @@ export function CapsuleEditorContent() {
                         onClick={() => shiftCalendarMonth(1)}
                         className="grid h-9 w-9 place-items-center rounded-full border text-lg transition hover:bg-white"
                         style={{ borderColor: '#E7D8C1', color: '#4A3428' }}
-                        aria-label="Next month"
+                        aria-label={t('editorNextMonth')}
                       >
                         {dir === 'rtl' ? '‹' : '›'}
                       </button>
