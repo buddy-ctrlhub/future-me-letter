@@ -1,15 +1,17 @@
 'use client'
 export const dynamic = 'force-dynamic'
 
-import { motion } from 'framer-motion'
+import { useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import Link from 'next/link'
-import { ArrowRight, Clock, Lock, Mail, ShieldCheck, Feather } from 'lucide-react'
+import { ArrowRight, Clock, Lock, Mail, Menu, ShieldCheck, Feather, X } from 'lucide-react'
 import { BrandLogo } from '@/components/BrandLogo'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { useI18n } from '@/lib/i18n'
 
 export default function HomePage() {
   const { t, dir } = useI18n()
+  const [menuOpen, setMenuOpen] = useState(false)
   const features = [
     {
       icon: Mail,
@@ -70,8 +72,48 @@ export default function HomePage() {
             >
               {t('login')}
             </Link>
+
+            <button
+              type="button"
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-expanded={menuOpen}
+              aria-label={t('navMenu')}
+              className="grid h-10 w-10 place-items-center rounded-xl border border-primary/20 bg-white/65 text-primary transition hover:bg-white sm:hidden"
+            >
+              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
           </div>
         </div>
+
+        <AnimatePresence>
+          {menuOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              className="mx-auto mt-3 max-w-7xl sm:hidden"
+            >
+              <div className="mfm-surface flex flex-col gap-1 rounded-2xl border border-parchment-dark bg-white/90 p-2 shadow-lg">
+                {[
+                  ['/faq', t('navFaq')],
+                  ['/privacy', t('navPrivacy')],
+                  ['/impressum', t('navImpressum')],
+                  ['/dashboard', t('dashboard')],
+                ].map(([href, label]) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    onClick={() => setMenuOpen(false)}
+                    className="rounded-xl px-4 py-3 text-sm font-semibold text-ink-light transition hover:bg-parchment hover:text-primary"
+                  >
+                    {label}
+                  </Link>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </nav>
 
       <main className="relative z-10 px-5 pb-14 sm:px-8 lg:px-12">

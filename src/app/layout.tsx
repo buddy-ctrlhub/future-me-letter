@@ -1,10 +1,18 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import { ToastProvider } from '@/components/Toast'
 import { CommandPalette } from '@/components/CommandPalette'
 import { CookieConsent } from '@/components/CookieConsent'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { I18nProvider } from '@/lib/i18n'
+import { MotionProvider } from '@/components/MotionProvider'
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#FDF8F3',
+}
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.messagefutureme.xyz'),
@@ -54,12 +62,14 @@ export default function RootLayout({
       </head>
       <body className="antialiased overflow-x-hidden">
         <I18nProvider>
+          <MotionProvider>
           <ToastProvider>
             <CommandPalette />
             <CookieConsent />
             <LanguageSwitcher />
             {children}
           </ToastProvider>
+          </MotionProvider>
         </I18nProvider>
       </body>
     </html>

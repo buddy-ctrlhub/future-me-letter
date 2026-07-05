@@ -85,7 +85,13 @@ body {
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.6;
   text-rendering: optimizeLegibility;
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M23 3C25 9 20 17 11 22L5 25l3-6C13 10 18 5 23 3Z' fill='%23722F37' stroke='%234A3428' stroke-width='1.4'/%3E%3Cpath d='M8 20C13 15 18 9 22 4' stroke='%23F8EEDB' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E") 4 24, auto;
+}
+
+/* Feder-Cursor nur auf Geräten mit echtem Zeiger — auf Touch nutzlos */
+@media (hover: hover) and (pointer: fine) {
+  body {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M23 3C25 9 20 17 11 22L5 25l3-6C13 10 18 5 23 3Z' fill='%23722F37' stroke='%234A3428' stroke-width='1.4'/%3E%3Cpath d='M8 20C13 15 18 9 22 4' stroke='%23F8EEDB' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E") 4 24, auto;
+  }
 }
 
 html[dir="rtl"] body {
@@ -243,8 +249,19 @@ a {
   }
 }
 
+/* Fallback für Browser ohne dvh-Support (Tailwind min-h-screen/h-screen nutzen 100dvh) */
+@supports not (height: 100dvh) {
+  .min-h-screen {
+    min-height: 100vh;
+  }
+  .h-screen {
+    height: 100vh;
+  }
+}
+
 .mfm-page {
   min-height: 100vh;
+  min-height: 100dvh;
   background:
     radial-gradient(circle at 12% 8%, rgba(212, 165, 116, 0.18), transparent 28rem),
     radial-gradient(circle at 88% 14%, rgba(114, 47, 55, 0.12), transparent 24rem),
