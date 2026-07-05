@@ -32,11 +32,16 @@ const SEQUENCES: Record<RitualMode, RitualPhase[]> = {
 }
 
 /** Drag progress at release that counts as "meant it" and completes the phase. */
-export const SNAP_THRESHOLD = 0.35
-/** Path length (px) of scratching that fully loosens the wax seal. */
-export const SCRATCH_TRAVEL_PX = 170
-/** Scratch progress added per tap, for users who tap instead of scrubbing. */
-export const SCRATCH_TAP_STEP = 0.36
+export const SNAP_THRESHOLD = 0.6
+/** Below the threshold the gesture sinks back but keeps part of its progress —
+ * the paper "remembers" being handled without gifting the phase. */
+export const RELEASE_RETENTION = 0.6
+/** Path length (px) of scratching that fully loosens the wax seal (~3-4 strokes). */
+export const SCRATCH_TRAVEL_PX = 340
+/** Scratch progress added per tap — a nudge, never a shortcut. */
+export const SCRATCH_TAP_STEP = 0.12
+/** Drag progress added per tap on drag phases — same idea: nudge, not skip. */
+export const DRAG_TAP_STEP = 0.15
 
 /** Pause between a completed phase and the next one becoming active. */
 const PHASE_SETTLE_MS: Partial<Record<RitualPhase, number>> = {
@@ -170,22 +175,46 @@ export function useRitualMachine({ mode, onComplete, onPhaseComplete, busy = fal
     if (progressRef.current[target] > SNAP_THRESHOLD) {
       completePhase(target)
     } else {
-      writeProgress(target, 0)
+      writeProgress(target, progressRef.current[target] * RELEASE_RETENTION)
     }
   }, [completePhase, writeProgress])
 
-  /** A deliberate tap completes drag phases and stamps the wax. */
+  /**
+   * A deliberate tap nudges the active gesture forward — it never completes
+   * a phase on its own. The letter has to be handled, not clicked through.
+   * Exception: stamping IS a press, so a tap on the stamp phase counts fully.
+   */
   const tapAdvance = useCallback(() => {
     if (busyRef.current || completedRef.current) return
     const current = phaseRef.current
     if (current === 'done') return
 
+    if (current === 'stamp') {
+      completePhase('stamp')
+      return
+    }
     if (current === 'breakWax') {
       updateGesture('breakWax', progressRef.current.breakWax + SCRATCH_TAP_STEP)
       return
     }
-    completePhase(current)
+    const next = progressRef.current[current] + DRAG_TAP_STEP
+    if (next > SNAP_THRESHOLD) {
+      completePhase(current)
+    } else {
+      updateGesture(current, next)
+    }
   }, [completePhase, updateGesture])
+
+  /**
+   * Accessible path (reduced motion / keyboard): one deliberate activation
+   * completes the active phase. The view gates this behind user preference.
+   */
+  const accessibleAdvance = useCallback(() => {
+    if (busyRef.current || completedRef.current) return
+    const current = phaseRef.current
+    if (current === 'done') return
+    completePhase(current)
+  }, [completePhase])
 
   const overallProgress = useMemo(() => {
     const seq = SEQUENCES[mode]
@@ -202,6 +231,7 @@ export function useRitualMachine({ mode, onComplete, onPhaseComplete, busy = fal
     updateGesture,
     releaseGesture,
     tapAdvance,
+    accessibleAdvance,
     getProgress: () => progressRef.current,
     getPhase: () => phaseRef.current,
   }

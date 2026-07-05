@@ -25,7 +25,13 @@ import { useEffect, useMemo, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Check } from 'lucide-react'
 import { useI18n } from '@/lib/i18n'
-import { playLockClickSound, triggerHaptic } from '@/lib/sounds'
+import {
+  playCrackSound,
+  playPaperReleaseSound,
+  playRustleSound,
+  playWaxPressSound,
+  triggerHaptic,
+} from '@/lib/sounds'
 import {
   RitualMode,
   RitualPhase,
@@ -82,14 +88,23 @@ export function TimeKeyRitual({
     onComplete,
     busy,
     onPhaseComplete: (phase) => {
-      if (phase === 'insert' || phase === 'open') triggerHaptic('light')
-      else if (phase === 'close') triggerHaptic('medium')
-      else if (phase === 'breakWax') {
-        playLockClickSound()
+      // Materialereignisse klingen nach Material: Papier raschelt, Wachs
+      // knackt, der Bogen gleitet — keine UI-Klicks im Ritual.
+      if (phase === 'insert' || phase === 'open') {
+        playRustleSound()
+        triggerHaptic('light')
+      } else if (phase === 'close') {
+        playRustleSound()
         triggerHaptic('medium')
-      } else if (phase === 'stamp' || phase === 'pull') {
-        playLockClickSound()
+      } else if (phase === 'breakWax') {
+        playCrackSound()
         triggerHaptic('heavy')
+      } else if (phase === 'stamp') {
+        playWaxPressSound()
+        triggerHaptic('heavy')
+      } else if (phase === 'pull') {
+        playPaperReleaseSound()
+        triggerHaptic('medium')
       }
     },
   })
@@ -102,6 +117,11 @@ export function TimeKeyRitual({
   const startProgressRef = useRef(0)
   const lastScratchXRef = useRef(0)
   const lastScratchYRef = useRef(0)
+  const scratchStageRef = useRef(0)
+  const reducedMotionRef = useRef(false)
+  if (typeof window !== 'undefined') {
+    reducedMotionRef.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  }
 
   const dragLayerActive = DRAG_DIRECTION[phase] !== undefined && !busy && !completed
 
@@ -139,7 +159,10 @@ export function TimeKeyRitual({
     if (busy || completed) return
 
     if (movedRef.current < TAP_SLOP_PX) {
-      machine.tapAdvance()
+      // Reduzierte Bewegung: ein bewusster Tap schließt die Phase ab.
+      // Sonst ist ein Tap nur ein Anstupsen — geöffnet wird mit der Hand.
+      if (reducedMotionRef.current) machine.accessibleAdvance()
+      else machine.tapAdvance()
       return
     }
 
@@ -170,9 +193,21 @@ export function TimeKeyRitual({
     const dy = event.clientY - lastScratchYRef.current
     lastScratchXRef.current = event.clientX
     lastScratchYRef.current = event.clientY
-    const step = Math.hypot(dx, dy)
+    // Hektisches Schrubben zählt weniger: Schrittweite pro Event gedeckelt.
+    const step = Math.min(Math.hypot(dx, dy), 24)
     movedRef.current += step
-    machine.updateGesture('breakWax', machine.getProgress().breakWax + step / SCRATCH_TRAVEL_PX)
+
+    const before = machine.getProgress().breakWax
+    machine.updateGesture('breakWax', before + step / SCRATCH_TRAVEL_PX)
+
+    // Das Wachs gibt hörbar in Stufen nach: Haarriss, Verzweigung, Bruch.
+    const after = machine.getProgress().breakWax
+    const stage = after >= 2 / 3 ? 2 : after >= 1 / 3 ? 1 : 0
+    if (stage > scratchStageRef.current && after < 1) {
+      scratchStageRef.current = stage
+      playCrackSound()
+      triggerHaptic('light')
+    }
   }
 
   const onWaxPointerUp = (event: React.PointerEvent<HTMLButtonElement>) => {
@@ -183,7 +218,8 @@ export function TimeKeyRitual({
     if (busy || completed || machine.getPhase() !== 'breakWax') return
 
     if (movedRef.current < TAP_SLOP_PX) {
-      machine.tapAdvance()
+      if (reducedMotionRef.current) machine.accessibleAdvance()
+      else machine.tapAdvance()
     }
   }
 
