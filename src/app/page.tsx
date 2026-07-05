@@ -64,7 +64,9 @@ export default function HomePage() {
               {t('navImpressum')}
             </Link>
 
-            <LanguageSwitcher />
+            <div className="hidden sm:block">
+              <LanguageSwitcher />
+            </div>
 
             <Link
               href="/auth"
@@ -110,6 +112,9 @@ export default function HomePage() {
                     {label}
                   </Link>
                 ))}
+                <div className="mt-1 border-t border-parchment-dark px-2 pt-3 pb-1">
+                  <LanguageSwitcher />
+                </div>
               </div>
             </motion.div>
           )}

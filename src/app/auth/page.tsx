@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Mail, ArrowRight, AlertCircle, CheckCircle2, Lock, Eye, EyeOff, KeyRound, ShieldCheck, Zap, Orbit } from 'lucide-react'
 import { BrandLogo } from '@/components/BrandLogo'
+import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { useI18n } from '@/lib/i18n'
 
 export default function AuthPage() {
@@ -248,13 +249,16 @@ export default function AuthPage() {
           animate={{ opacity: 1, y: 0 }}
           className="relative z-10 w-full max-w-md mx-auto"
         >
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-sm mb-6 text-ink-light hover:text-primary transition-colors"
-          >
-            <ArrowRight className={`w-4 h-4 rotate-180 ${dir === 'rtl' ? 'rtl-flip' : ''}`} />
-            {t('back')}
-          </Link>
+          <div className="mb-6 flex items-center justify-between gap-3">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 text-sm text-ink-light hover:text-primary transition-colors"
+            >
+              <ArrowRight className={`w-4 h-4 rotate-180 ${dir === 'rtl' ? 'rtl-flip' : ''}`} />
+              {t('back')}
+            </Link>
+            <LanguageSwitcher />
+          </div>
 
           <div className="mfm-surface-strong mfm-neon-shell rounded-[30px] p-7 sm:p-8 overflow-hidden">
             <div className="mfm-atmo-grid" />

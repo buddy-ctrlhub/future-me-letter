@@ -14,6 +14,7 @@ import { formatDate, getCountdownText } from '@/lib/utils'
 import { ArrowLeft, Calendar, Send, Lock, KeyRound, Shield } from 'lucide-react'
 import { TimeKeyRitual } from '@/components/ritual/TimeKeyRitual'
 import { DustParticles } from '@/components/DustParticles'
+import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { useHybridParallax } from '@/lib/parallax'
 
 import { useI18n } from '@/lib/i18n'
@@ -162,7 +163,7 @@ export default function CapsuleViewPage() {
         className="sticky top-0 z-50 border-b backdrop-blur-md"
         style={{ background: 'rgba(255, 251, 247, 0.9)', borderColor: '#EDE4D8' }}
       >
-        <div className="max-w-3xl mx-auto px-6 py-4">
+        <div className="max-w-3xl mx-auto flex items-center justify-between gap-3 px-6 py-4">
           <Link
             href='/dashboard'
             className="inline-flex items-center gap-2 transition-opacity hover:opacity-70"
@@ -171,6 +172,7 @@ export default function CapsuleViewPage() {
             <ArrowLeft className={`w-5 h-5 ${dir === 'rtl' ? 'rtl-flip' : ''}`} />
             <span className="text-sm font-medium">{t('openBack')}</span>
           </Link>
+          <LanguageSwitcher />
         </div>
       </header>
 

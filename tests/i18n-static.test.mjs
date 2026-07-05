@@ -16,11 +16,21 @@ assert.match(i18n, /html\.dir/, 'document direction must update')
 
 const layout = read('src/app/layout.tsx')
 assert.match(layout, /I18nProvider/, 'layout must wrap app in I18nProvider')
-assert.match(layout, /LanguageSwitcher/, 'layout must render LanguageSwitcher')
 
+// The switcher lives in each page header (not floating globally over content).
 const switcher = read('src/components/LanguageSwitcher.tsx')
-assert.doesNotMatch(switcher, /bottom-4 left-1\/2/, 'mobile language switcher must not float over the main product content')
-assert.match(switcher, /right-3 top-\[76px\]/, 'mobile language switcher should stay below the header, not over product controls')
+assert.doesNotMatch(switcher, /fixed/, 'language switcher must be inline in page headers, never floating')
+assert.match(switcher, /aria-expanded/, 'language switcher dropdown must be accessible')
+for (const page of [
+  'src/app/page.tsx',
+  'src/app/auth/page.tsx',
+  'src/app/dashboard/page.tsx',
+  'src/app/faq/page.tsx',
+  'src/app/impressum/page.tsx',
+  'src/app/capsule/[id]/page.tsx',
+]) {
+  assert.match(read(page), /LanguageSwitcher/, `${page} must offer the language switcher in its header`)
+}
 
 const home = read('src/app/page.tsx')
 assert.match(home, /useI18n/, 'home must use translations')

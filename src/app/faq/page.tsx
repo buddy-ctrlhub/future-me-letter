@@ -2,9 +2,10 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { motion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowLeft, ChevronDown, Feather } from 'lucide-react'
 import { BrandLogo } from '@/components/BrandLogo'
+import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { useI18n } from '@/lib/i18n'
 
 const faqItems = [
@@ -30,7 +31,10 @@ export default function FAQPage() {
             <ArrowLeft className="w-5 h-5" />
             <span className="text-sm font-medium">{t('backToHome')}</span>
           </Link>
-          <BrandLogo size="sm" />
+          <div className="flex items-center gap-3">
+            <BrandLogo size="sm" />
+            <LanguageSwitcher />
+          </div>
         </div>
       </header>
 
@@ -39,26 +43,64 @@ export default function FAQPage() {
           <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-6 bg-gradient-to-br from-primary to-primary-light">
             <Feather className="w-8 h-8 text-white" />
           </div>
-          <h1 className="text-4xl font-bold mb-4" style={{ color: '#4A3428', fontFamily: 'Georgia, serif' }}>{t('faqTitle')}</h1>
+          <h1 className="font-serif text-4xl font-bold mb-4 text-ink">{t('faqTitle')}</h1>
           <p className="text-lg" style={{ color: '#6B5B4F' }}>{t('faqDesc')}</p>
         </motion.div>
 
-        <div className="space-y-4">
-          {faqItems.map((item, index) => (
-            <motion.div key={index} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.05 }}
-              className="rounded-2xl border overflow-hidden" style={{ background: '#FFFBF7', borderColor: openIndex === index ? '#722F37' : '#EDE4D8' }}>
-              <button onClick={() => setOpenIndex(openIndex === index ? null : index)}
-                className="w-full px-6 py-5 flex items-center justify-between text-left">
-                <span className="font-semibold text-lg pr-4" style={{ color: '#4A3428' }}>{t(item.q)}</span>
-                <ChevronDown className={`w-5 h-5 flex-shrink-0 transition-transform ${openIndex === index ? 'rotate-180' : ''}`} style={{ color: '#722F37' }} />
-              </button>
-              {openIndex === index && (
-                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="px-6 pb-5">
-                  <p className="text-base leading-relaxed" style={{ color: '#6B5B4F' }}>{t(item.a)}</p>
-                </motion.div>
-              )}
-            </motion.div>
-          ))}
+        <div className="space-y-3">
+          {faqItems.map((item, index) => {
+            const isOpen = openIndex === index
+            return (
+              <motion.div
+                key={index}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.05, duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                className={`overflow-hidden rounded-2xl border bg-surface transition-all duration-300 ${
+                  isOpen
+                    ? 'border-primary/40 shadow-md'
+                    : 'border-parchment-dark shadow-sm hover:border-primary/25 hover:shadow-md'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setOpenIndex(isOpen ? null : index)}
+                  aria-expanded={isOpen}
+                  className="group flex w-full items-center justify-between gap-4 px-6 py-5 text-start"
+                >
+                  <span className={`text-lg font-semibold transition-colors ${isOpen ? 'text-primary' : 'text-ink group-hover:text-primary'}`}>
+                    {t(item.q)}
+                  </span>
+                  <motion.span
+                    animate={{ rotate: isOpen ? 180 : 0 }}
+                    transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                    className={`grid h-8 w-8 flex-shrink-0 place-items-center rounded-full transition-colors ${
+                      isOpen ? 'bg-primary text-white' : 'bg-primary/10 text-primary group-hover:bg-primary/20'
+                    }`}
+                    aria-hidden
+                  >
+                    <ChevronDown className="h-4 w-4" />
+                  </motion.span>
+                </button>
+                <AnimatePresence initial={false}>
+                  {isOpen && (
+                    <motion.div
+                      key="answer"
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                    >
+                      <div className="px-6 pb-6">
+                        <div className="mb-4 h-px w-full bg-gradient-to-r from-primary/20 via-parchment-dark to-transparent" />
+                        <p className="text-base leading-relaxed text-ink-light">{t(item.a)}</p>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </motion.div>
+            )
+          })}
         </div>
 
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}

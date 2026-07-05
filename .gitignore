@@ -15,3 +15,6 @@ tsconfig.tsbuildinfo
 supabase/.temp/
 test-results/
 *.log
+
+# browser-automation artifacts
+.playwright-mcp/

@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import Link from 'next/link'
 import { ArrowLeft, ShieldCheck, Mail, MapPin, FileText } from 'lucide-react'
 import { BrandLogo } from '@/components/BrandLogo'
+import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { useI18n } from '@/lib/i18n'
 
 export default function ImpressumPage() {
@@ -28,7 +29,10 @@ export default function ImpressumPage() {
             <ArrowLeft className={`w-5 h-5 ${dir === 'rtl' ? 'rtl-flip' : ''}`} />
             <span className="text-sm font-medium">{t('back')}</span>
           </Link>
-          <BrandLogo size="sm" />
+          <div className="flex items-center gap-3">
+            <BrandLogo size="sm" />
+            <LanguageSwitcher />
+          </div>
         </div>
       </header>
 

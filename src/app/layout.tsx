@@ -3,7 +3,6 @@ import './globals.css'
 import { ToastProvider } from '@/components/Toast'
 import { CommandPalette } from '@/components/CommandPalette'
 import { CookieConsent } from '@/components/CookieConsent'
-import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { I18nProvider } from '@/lib/i18n'
 import { MotionProvider } from '@/components/MotionProvider'
 
@@ -66,7 +65,6 @@ export default function RootLayout({
           <ToastProvider>
             <CommandPalette />
             <CookieConsent />
-            <LanguageSwitcher />
             {children}
           </ToastProvider>
           </MotionProvider>

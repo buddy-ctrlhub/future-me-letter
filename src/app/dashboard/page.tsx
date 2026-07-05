@@ -20,6 +20,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { BrandLogo } from '@/components/BrandLogo'
+import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { Button } from '@/components/ui/Button'
 import { createDemoCapsules, DEV_USER, isDevPreviewMode } from '@/lib/dev-mode'
 import { useI18n } from '@/lib/i18n'
@@ -189,6 +190,7 @@ export default function DashboardPage() {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <BrandLogo size="md" />
           <div className="flex items-center gap-2">
+            <LanguageSwitcher />
             <span className="hidden max-w-[220px] truncate text-sm text-ink-light md:block">{user?.email}</span>
             <Button variant="ghost" size="sm" onClick={handleLogout} aria-label="Logout">
               <LogOut className="h-4 w-4" />
@@ -231,7 +233,7 @@ export default function DashboardPage() {
           ].map(stat => {
             const Icon = stat.icon
             return (
-              <div key={stat.label} className="rounded-2xl border border-[#EDE4D8] bg-[#FFFBF7] p-3 sm:p-5">
+              <div key={stat.label} className="rounded-2xl border border-[#EDE4D8] bg-[#FFFBF7] p-3 transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md sm:p-5">
                 <Icon className="mb-2 h-5 w-5 text-primary sm:h-6 sm:w-6" />
                 <div className="text-2xl font-bold text-ink sm:text-3xl">{stat.count}</div>
                 <div className="mt-1 text-[11px] leading-tight text-ink-light sm:text-sm">{stat.label}</div>
@@ -256,8 +258,8 @@ export default function DashboardPage() {
               return (
                 <article
                   key={capsule.id}
-                  className={`relative rounded-3xl border bg-[#FFFBF7] p-4 shadow-sm transition sm:p-6 ${
-                    openable ? 'border-emerald-300' : 'border-[#EDE4D8]'
+                  className={`relative rounded-3xl border bg-[#FFFBF7] p-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md sm:p-6 ${
+                    openable ? 'border-emerald-300 hover:border-emerald-400' : 'border-[#EDE4D8] hover:border-primary/25'
                   }`}
                 >
                   <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
@@ -272,7 +274,7 @@ export default function DashboardPage() {
                         )}
                         <span className="text-xs text-ink-light">{formatDate(capsule.delivery_date, locale)}</span>
                         {editable && capsule.status === 'scheduled' && (
-                          <span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">10 min edit</span>
+                          <span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">{t('dashEditWindow')}</span>
                         )}
                       </div>
                       <h2 className="truncate text-xl font-bold text-ink" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
