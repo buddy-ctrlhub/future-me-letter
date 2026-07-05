@@ -3,8 +3,9 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { sendCapsuleEmail } from '@/lib/email'
 import { sendCapsuleReminderEmail } from '@/lib/email-templates'
 
-// Daily cron (see vercel.json): delivers due capsules and sends
-// 7-day / 1-day reminders for upcoming ones.
+// Hourly cron (see vercel.json): delivers due capsules and sends
+// 7-day / 1-day reminders for upcoming ones. Failed deliveries are marked
+// status='failed' (visible to the user) and retried on every later run.
 // Supports ?dry_run=1 to report what would happen without sending anything.
 
 type SupabaseAdmin = ReturnType<typeof createAdminClient>
@@ -53,7 +54,7 @@ export async function GET(request: NextRequest) {
     const { data: dueCapsules, error } = await supabase
       .from('capsules')
       .select('id, user_id, title, content, status, delivery_date, created_at')
-      .eq('status', 'scheduled')
+      .in('status', ['scheduled', 'failed'])
       .lte('delivery_date', new Date().toISOString())
 
     if (error) throw error
@@ -98,6 +99,15 @@ export async function GET(request: NextRequest) {
         console.log(`Capsule ${capsule.id} delivered to ${recipient.email}`)
       } catch (err: any) {
         results.failed.push({ id: capsule.id, error: err.message })
+        // Make the failure visible to the user instead of leaving the capsule
+        // silently 'scheduled' forever; later runs pick 'failed' up again.
+        if (!dryRun) {
+          await supabase
+            .from('capsules')
+            .update({ status: 'failed' })
+            .eq('id', capsule.id)
+        }
+        console.error(`Capsule ${capsule.id} delivery failed:`, err.message)
       }
     }
 

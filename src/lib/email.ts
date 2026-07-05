@@ -1,7 +1,12 @@
 import { Resend } from 'resend'
 
 function getResend() {
-  return new Resend(process.env.RESEND_API_KEY || '')
+  if (!process.env.RESEND_API_KEY) {
+    // Fail loudly: a missing key must show up as a delivery failure in the
+    // cron results instead of silently producing broken Resend calls.
+    throw new Error('RESEND_API_KEY is not configured')
+  }
+  return new Resend(process.env.RESEND_API_KEY)
 }
 
 interface SendCapsuleEmailParams {

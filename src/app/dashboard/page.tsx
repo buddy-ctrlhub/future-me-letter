@@ -267,10 +267,19 @@ export default function DashboardPage() {
                       <div className="mb-3 flex flex-wrap items-center gap-2">
                         {capsule.status === 'draft' ? (
                           <Badge variant="warning"><FileText className="h-3 w-3" /> {t('dashBadgeDraft')}</Badge>
+                        ) : capsule.status === 'failed' ? (
+                          <Badge variant="warning"><Send className="h-3 w-3" /> {t('dashBadgeMailFailed')}</Badge>
                         ) : openable ? (
                           <Badge variant="success"><Eye className="h-3 w-3" /> {t('dashBadgeReady')}</Badge>
                         ) : (
                           <Badge variant="info"><Lock className="h-3 w-3" /> {t('dashCapsuleOpen')}{getCountdownText(capsule.delivery_date, locale)}</Badge>
+                        )}
+                        {/* Der echte Mail-Status, getrennt vom "lesbar"-Zustand */}
+                        {(capsule.status === 'sent' || capsule.status === 'delivered') && (
+                          <Badge variant="success"><Send className="h-3 w-3" /> {t('dashBadgeMailDelivered')}</Badge>
+                        )}
+                        {capsule.status === 'scheduled' && openable && (
+                          <Badge variant="info"><Send className="h-3 w-3" /> {t('dashBadgeMailPending')}</Badge>
                         )}
                         <span className="text-xs text-ink-light">{formatDate(capsule.delivery_date, locale)}</span>
                         {editable && capsule.status === 'scheduled' && (

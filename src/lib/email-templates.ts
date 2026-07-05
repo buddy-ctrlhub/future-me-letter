@@ -3,7 +3,10 @@ import { Resend } from 'resend'
 type MailLanguage = 'de' | 'en' | 'ar'
 
 function getResend() {
-  return new Resend(process.env.RESEND_API_KEY || '')
+  if (!process.env.RESEND_API_KEY) {
+    throw new Error('RESEND_API_KEY is not configured')
+  }
+  return new Resend(process.env.RESEND_API_KEY)
 }
 
 async function sendEmail({ to, subject, html, text }: { to: string, subject: string, html: string, text?: string }) {

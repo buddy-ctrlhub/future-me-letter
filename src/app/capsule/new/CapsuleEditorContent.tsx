@@ -28,6 +28,8 @@ export function CapsuleEditorContent() {
   const [isSealing, setIsSealing] = useState(false)
   const [showSealingRitual, setShowSealingRitual] = useState(false)
   const [showSuccess, setShowSuccess] = useState(false)
+  const [mediaWarning, setMediaWarning] = useState(false)
+  const uploadFailuresRef = useRef(0)
   const [error, setError] = useState('')
   const [user, setUser] = useState<any>(null)
   const [showVoiceMemo, setShowVoiceMemo] = useState(false)
@@ -343,6 +345,8 @@ export function CapsuleEditorContent() {
 
     setIsSealing(true)
     setError('')
+    uploadFailuresRef.current = 0
+    setMediaWarning(false)
 
     try {
       let mediaUrls: string[] = []
@@ -383,6 +387,9 @@ export function CapsuleEditorContent() {
 
       if (updateError) throw updateError
 
+      // Kein stilles Scheitern: fehlgeschlagene Medien-Uploads werden im
+      // Erfolgsdialog benannt statt verschwiegen.
+      setMediaWarning(uploadFailuresRef.current > 0)
       setShowSuccess(true)
       
       setTimeout(() => {
@@ -417,6 +424,7 @@ export function CapsuleEditorContent() {
       
       if (error) {
         console.error('Upload error:', error)
+        uploadFailuresRef.current += 1
         continue
       }
       
@@ -446,6 +454,7 @@ export function CapsuleEditorContent() {
       
       if (error) {
         console.error('Audio upload error:', error)
+        uploadFailuresRef.current += 1
         continue
       }
       
@@ -1222,6 +1231,11 @@ export function CapsuleEditorContent() {
                   </span>
                 ))}
               </p>
+              {mediaWarning && (
+                <p className="mb-6 rounded-xl px-4 py-3 text-sm" style={{ background: '#FEF3C7', color: '#92400E' }}>
+                  {t('editorMediaUploadWarning')}
+                </p>
+              )}
               <Button onClick={() => router.push('/dashboard')}>
                 <Mail className="w-5 h-5" />
                 {t('editorOverview')}

@@ -21,7 +21,7 @@
  * scene as a pure function of its progress.
  */
 
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Check } from 'lucide-react'
 import { useI18n } from '@/lib/i18n'
@@ -118,6 +118,9 @@ export function TimeKeyRitual({
   const lastScratchXRef = useRef(0)
   const lastScratchYRef = useRef(0)
   const scratchStageRef = useRef(0)
+  // Live gestures bind 1:1 to the pointer (no spring chasing the finger);
+  // the spring only takes over on release for the settle.
+  const [dragging, setDragging] = useState(false)
   const reducedMotionRef = useRef(false)
   if (typeof window !== 'undefined') {
     reducedMotionRef.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -133,6 +136,7 @@ export function TimeKeyRitual({
     movedRef.current = 0
     const current = machine.getPhase()
     startProgressRef.current = current === 'done' ? 1 : machine.getProgress()[current]
+    setDragging(true)
     event.currentTarget.setPointerCapture(event.pointerId)
   }
 
@@ -155,6 +159,7 @@ export function TimeKeyRitual({
     if (activePointerRef.current !== event.pointerId) return
 
     activePointerRef.current = null
+    setDragging(false)
     event.currentTarget.releasePointerCapture(event.pointerId)
     if (busy || completed) return
 
@@ -233,14 +238,16 @@ export function TimeKeyRitual({
   const scratch = progress.breakWax
   const sealBroken = mode === 'unlock' && scratch >= 1
 
-  // Flap: −150° (folded back, open) → 0° (closed over the pocket). Fully
-  // open it rests behind the envelope, so it fades out instead of painting
-  // a huge projected triangle over the headline.
+  // Flap: −150° (folded back, open) → 0° (closed over the pocket).
   const flapAngle = -150 + closeProgress * 150
-  const flapOpacity = Math.min(1, closeProgress / 0.14)
-  // While the flap points backwards it must paint BEHIND the paper; once it
-  // passes edge-on (invisible) it folds over the front and paints on top.
-  const flapOnTop = closeProgress > 0.5
+  // Edge-on is at rotateX = −90° (closeProgress 0.4). Exactly there the flap
+  // swaps stacking order — and a short fade around that point hides the
+  // one-frame artifact of the swap. Away from edge-on it is fully opaque,
+  // so the open flap stands visibly behind the envelope.
+  const flapOnTop = flapAngle > -90
+  const flapOpacity = Math.min(1, Math.abs(flapAngle + 90) / 16)
+  // Closing deepens the flap's cast shadow; open it barely floats.
+  const flapShadow = `drop-shadow(0 ${3 + closeProgress * 9}px ${5 + closeProgress * 9}px rgba(40,26,10,${(0.12 + closeProgress * 0.22).toFixed(3)}))`
 
   // Paper: slides between "held above the envelope" (negative translate,
   // rising out of the opening) and "resting inside" (0). Units are % of the
@@ -250,6 +257,8 @@ export function TimeKeyRitual({
   // Unlock: after the flap opens, the paper peeks out slightly to invite pulling.
   const paperPeek = mode === 'unlock' && (phase === 'pull' || phase === 'open') ? (1 - closeProgress) * 7 : 0
   const paperTranslate = -(paperOut * 58) - paperPeek
+  // The paper's shadow stretches and softens as it rises out of the envelope.
+  const paperShadow = `0 ${-(4 + paperOut * 10)}px ${14 + paperOut * 14}px rgba(30,18,6,${(0.2 + paperOut * 0.16).toFixed(3)}), inset 0 0 0 1px rgba(120,94,58,.10)`
 
   const sealVisibleTarget = mode === 'seal' ? (stamped ? 1 : 0) : (sealBroken ? 0 : 1)
   const stampReady = phase === 'stamp' && !stamped
@@ -333,7 +342,7 @@ export function TimeKeyRitual({
 
             {/* Interior — visible through the opening while the flap is up */}
             <div
-              className="absolute inset-x-[2%] top-[2%] z-[2] h-[42%] rounded-t-[8px]"
+              className="absolute inset-x-[2%] top-[2%] z-[1] h-[42%] rounded-t-[8px]"
               style={{ background: 'linear-gradient(180deg, #4a3a24 0%, #6b5638 60%, #8a7350 100%)' }}
             />
 
@@ -342,11 +351,11 @@ export function TimeKeyRitual({
               className="absolute left-[9%] top-[7%] z-[3] h-[88%] w-[82%] rounded-[5px] px-[6%] pt-[5%]"
               style={{
                 background: 'linear-gradient(180deg, #fdf7ea 0%, #f4e9d2 100%)',
-                boxShadow: '0 -6px 18px rgba(30,18,6,.28), inset 0 0 0 1px rgba(120,94,58,.10)',
+                boxShadow: paperShadow,
               }}
               initial={false}
               animate={{ y: `${paperTranslate}%` }}
-              transition={spring}
+              transition={dragging ? { duration: 0 } : spring}
             >
               <p className="mb-[5%] truncate font-serif text-[clamp(13px,3.2cqw,19px)] italic" style={{ color: '#4a3428' }}>
                 {t('ritualLetterGreeting')}
@@ -382,13 +391,15 @@ export function TimeKeyRitual({
               data-testid="wax-stage"
               className="pointer-events-none absolute inset-0"
               style={{
-                zIndex: flapOnTop ? 20 : 1,
+                // Open: between interior (z-1) and paper (z-3) — the raised
+                // flap stays visible behind the letter instead of vanishing.
+                zIndex: flapOnTop ? 20 : 2,
                 transformOrigin: '50% 0%',
                 transformStyle: 'preserve-3d',
               }}
               initial={false}
               animate={{ rotateX: flapAngle, opacity: flapOpacity }}
-              transition={{ rotateX: spring, opacity: { duration: 0.12 } }}
+              transition={dragging ? { duration: 0 } : { rotateX: spring, opacity: { duration: 0.1 } }}
             >
               {/* Outer face */}
               <div
@@ -397,7 +408,7 @@ export function TimeKeyRitual({
                   background: 'linear-gradient(180deg, #f2e3c2 0%, #e0cba0 45%, #cdb27f 100%)',
                   boxShadow: 'inset 0 2px 3px rgba(255,255,255,.35)',
                   backfaceVisibility: 'hidden',
-                  filter: 'drop-shadow(0 4px 6px rgba(40,26,10,.25))',
+                  filter: flapShadow,
                 }}
               />
               {/* Inner face — what you see while the flap stands open */}
