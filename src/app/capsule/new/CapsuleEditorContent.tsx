@@ -390,12 +390,14 @@ export function CapsuleEditorContent() {
       // Kein stilles Scheitern: fehlgeschlagene Medien-Uploads werden im
       // Erfolgsdialog benannt statt verschwiegen.
       setMediaWarning(uploadFailuresRef.current > 0)
+      // Der versiegelte Umschlag fliegt davon (Ritual-Overlay exit), dann
+      // erscheint die Bestätigung. Kein Auto-Redirect mehr: der Erfolg soll
+      // sichtbar bleiben, der Nutzer geht bewusst über den Button weiter.
+      setShowSealingRitual(false)
       setShowSuccess(true)
-      
-      setTimeout(() => {
-        router.push('/dashboard')
-      }, 2000)
     } catch (err: any) {
+      // Fehler nicht verschlucken: Ritual schließen, Fehler im Editor zeigen.
+      setShowSealingRitual(false)
       setError(err.message || t('editorSealError'))
     } finally {
       setIsSealing(false)
@@ -1183,7 +1185,8 @@ export function CapsuleEditorContent() {
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
+              exit={{ opacity: 0, scale: 0.55, y: -120 }}
+              transition={{ duration: 0.6, ease: [0.4, 0, 0.2, 1] }}
               className="h-full w-full"
             >
               <TimeKeyRitual
@@ -1191,7 +1194,9 @@ export function CapsuleEditorContent() {
                 deliveryDate={deliveryDate}
                 busy={isSealing}
                 onComplete={() => {
-                  setShowSealingRitual(false)
+                  // Ritual bleibt sichtbar (versiegelter Umschlag + Haken),
+                  // während versendet wird — sealCapsule schließt es erst,
+                  // wenn Erfolg oder Fehler feststeht. Keine Leerlauf-Lücke.
                   sealCapsule()
                 }}
               />

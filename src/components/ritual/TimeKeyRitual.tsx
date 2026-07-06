@@ -238,16 +238,17 @@ export function TimeKeyRitual({
   const scratch = progress.breakWax
   const sealBroken = mode === 'unlock' && scratch >= 1
 
-  // Flap: −180° (fully folded up and over, open) → 0° (closed over the
-  // pocket). At −180° the flap lies flat, mirrored above the top edge and
-  // attached at the fold line — the classic open-envelope silhouette. Any
-  // angle short of −180° floats detached above the envelope in perspective.
-  const flapAngle = -180 + closeProgress * 180
-  // Edge-on is at rotateX = −90° (closeProgress 0.5). Exactly there the flap
-  // swaps stacking order — and a short fade around that point hides the
-  // one-frame artifact of the swap.
-  const flapOnTop = flapAngle > -90
-  const flapOpacity = Math.min(1, Math.abs(flapAngle + 90) / 16)
+  // Flap: hinges around its top fold edge and opens TOWARD the viewer.
+  // 0° = closed flat over the pocket; +OPEN_FLAP_ANGLE = fully open, leaning
+  // toward the camera. The angle is deliberately kept below 90° so the flap
+  // tip never rotates *past* the hinge — beyond 90° (in either direction) the
+  // tip projects above the top edge and reads as a detached triangle floating
+  // over the envelope. Staying under 90° keeps the fold line the topmost point
+  // at all times, so the flap always looks physically attached.
+  const OPEN_FLAP_ANGLE = 78
+  const flapAngle = OPEN_FLAP_ANGLE * (1 - closeProgress)
+  // The flap stays in front of the pocket for the whole arc and never crosses
+  // edge-on, so there is no stacking swap and no artifact to fade over.
   // Closing deepens the flap's cast shadow; open it barely floats.
   const flapShadow = `drop-shadow(0 ${3 + closeProgress * 9}px ${5 + closeProgress * 9}px rgba(40,26,10,${(0.12 + closeProgress * 0.22).toFixed(3)}))`
 
@@ -388,32 +389,28 @@ export function TimeKeyRitual({
               }}
             />
 
-            {/* Flap — full 3D arc around the top edge */}
+            {/* Flap — hinges at the top fold, opens toward the viewer */}
             <motion.div
               data-testid="wax-stage"
               className="pointer-events-none absolute inset-0"
               style={{
-                // Open: between interior (z-1) and paper (z-3) — the raised
-                // flap stays visible behind the letter instead of vanishing.
-                zIndex: flapOnTop ? 20 : 2,
+                // Always in front of the pocket (z-10/11) yet under the wax
+                // seal (z-30) — the flap leans toward the camera as it opens.
+                zIndex: 20,
                 transformOrigin: '50% 0%',
                 transformStyle: 'preserve-3d',
               }}
               initial={false}
-              animate={{ rotateX: flapAngle, opacity: flapOpacity }}
-              transition={dragging ? { duration: 0 } : { rotateX: spring, opacity: { duration: 0.1 } }}
+              animate={{ rotateX: flapAngle }}
+              transition={dragging ? { duration: 0 } : { rotateX: spring }}
             >
-              {/* One face, two materials: past edge-on the browser shows the
-                  element's back — we swap to the inner-paper gradient there.
-                  (Two stacked backface-hidden faces mis-placed the open flap:
-                  the inner face flipped around its own center, painting a
-                  detached triangle far above the envelope.) */}
+              {/* A single flap face. Because the arc never passes edge-on, the
+                  same outer surface is visible the whole time — no material or
+                  stacking swap, so nothing can pop or detach mid-motion. */}
               <div
                 className="absolute inset-0 rounded-t-[10px] [clip-path:polygon(0_0,100%_0,50%_58%)]"
                 style={{
-                  background: flapOnTop
-                    ? 'linear-gradient(180deg, #f2e3c2 0%, #e0cba0 45%, #cdb27f 100%)'
-                    : 'linear-gradient(0deg, #c9b183 0%, #b1955f 70%, #9c814d 100%)',
+                  background: 'linear-gradient(180deg, #f2e3c2 0%, #e0cba0 45%, #cdb27f 100%)',
                   boxShadow: 'inset 0 2px 3px rgba(255,255,255,.35)',
                   filter: flapShadow,
                 }}
