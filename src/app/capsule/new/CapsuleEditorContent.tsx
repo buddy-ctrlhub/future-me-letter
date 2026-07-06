@@ -404,10 +404,15 @@ export function CapsuleEditorContent() {
       // Erfolgsdialog benannt statt verschwiegen.
       setMediaWarning(uploadFailuresRef.current > 0)
       // Der versiegelte Umschlag fliegt davon (Ritual-Overlay exit), dann
-      // erscheint die Bestätigung. Kein Auto-Redirect mehr: der Erfolg soll
-      // sichtbar bleiben, der Nutzer geht bewusst über den Button weiter.
+      // erscheint kurz die Bestätigung — und danach landet der Nutzer im
+      // Dashboard, wo der Brief ab sofort unter „Unterwegs" (status
+      // 'scheduled', Zukunftsdatum) gelistet ist. Das Dashboard lädt frisch
+      // und zeigt die neue Kapsel, weil sie jetzt persistiert ist.
       setShowSealingRitual(false)
       setShowSuccess(true)
+      window.setTimeout(() => {
+        router.push('/dashboard')
+      }, 1900)
     } catch (err: any) {
       // Fehler nicht verschlucken: Ritual schließen, Grund prominent zeigen.
       const message = err?.message || t('editorSealError')
