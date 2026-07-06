@@ -15,6 +15,12 @@ import { DEV_USER, isDevPreviewMode } from '@/lib/dev-mode'
 
 import { useI18n } from '@/lib/i18n'
 
+// „Faktisch nie" für lock_delete_at. NICHT das JS-Maximaldatum (Jahr 275760)
+// verwenden: Postgres timestamptz überläuft dort bei der Zeitzonen-Verschiebung
+// ("time zone displacement out of range") und lässt das Speichern scheitern —
+// der Brief wird dann nie versendet. Jahr 9999 ist weit genug und gültig.
+const FAR_FUTURE_ISO = new Date('9999-12-31T00:00:00.000Z').toISOString()
+
 export function CapsuleEditorContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -28,8 +34,14 @@ export function CapsuleEditorContent() {
   const [isSealing, setIsSealing] = useState(false)
   const [showSealingRitual, setShowSealingRitual] = useState(false)
   const [showSuccess, setShowSuccess] = useState(false)
+  // Prominente Fehlermeldung, wenn der Versand scheitert — als zentrales Modal,
+  // damit sie nach dem Ritual nie außer Sichtweite oben im Formular verschwindet.
+  const [sendError, setSendError] = useState('')
   const [mediaWarning, setMediaWarning] = useState(false)
   const uploadFailuresRef = useRef(0)
+  // Hält die echte Datenbank-Fehlermeldung fest, damit der Versand nicht
+  // still scheitert, sondern dem Nutzer sagt, was schiefging.
+  const dbErrorRef = useRef<string>('')
   const [error, setError] = useState('')
   const [user, setUser] = useState<any>(null)
   const [showVoiceMemo, setShowVoiceMemo] = useState(false)
@@ -258,7 +270,7 @@ export function CapsuleEditorContent() {
         is_public: false,
         // Required lock columns - use reasonable defaults for drafts
         lock_edit_at: addWeeksToDate(new Date(), 1).toISOString(),
-        lock_delete_at: new Date(8640000000000000).toISOString(),
+        lock_delete_at: FAR_FUTURE_ISO,
         lock_preview_at: addMonthsToDate(new Date(), 6).toISOString(),
         updated_at: new Date().toISOString(),
       }
@@ -286,8 +298,10 @@ export function CapsuleEditorContent() {
         window.history.replaceState(null, '', `/capsule/new?draft=${data.id}`)
         return data
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error saving draft:', err)
+      // Echte Fehlermeldung merken, damit sealCapsule sie sichtbar machen kann.
+      dbErrorRef.current = err?.message || err?.error_description || String(err)
       return null
     } finally {
       setSavingDraft(false)
@@ -317,34 +331,32 @@ export function CapsuleEditorContent() {
     }
 
     setError('')
+    setSendError('')
     setShowSealingRitual(true)
   }
 
   // Seal capsule
   const sealCapsule = async () => {
-    if (!user) {
-      alert(t('login'))
-      return
+    // Diese Wächter dürfen das offene Ritual-Overlay nicht hängen lassen:
+    // scheitert einer, schließen wir das Ritual und zeigen den Grund an.
+    const bail = (message: string) => {
+      setShowSealingRitual(false)
+      setError(message)
+      setSendError(message)
     }
-    
-    if (!content.trim()) {
-      setError(t('editorNeedMessage'))
-      return
-    }
-    
-    if (!deliveryDate) {
-      setError(t('editorNeedDate'))
-      return
-    }
+
+    if (!user) return bail(t('login'))
+    if (!content.trim()) return bail(t('editorNeedMessage'))
+    if (!deliveryDate) return bail(t('editorNeedDate'))
 
     const deliveryDateTime = getDeliveryDateTime()
     if (!deliveryDateTime || deliveryDateTime <= new Date()) {
-      setError(t('editorNeedFuture'))
-      return
+      return bail(t('editorNeedFuture'))
     }
 
     setIsSealing(true)
     setError('')
+    dbErrorRef.current = ''
     uploadFailuresRef.current = 0
     setMediaWarning(false)
 
@@ -356,7 +368,8 @@ export function CapsuleEditorContent() {
       const capsule = await saveDraft()
       
       if (!capsule) {
-        throw new Error(t('editorDraftSaveError'))
+        // Den echten Grund zeigen (RLS, Auth, Spalte …) statt einer Floskel.
+        throw new Error(dbErrorRef.current || t('editorDraftSaveError'))
       }
 
 
@@ -379,7 +392,7 @@ export function CapsuleEditorContent() {
           delivery_date: deliveryDateTime.toISOString(),
           scheduled_at: new Date().toISOString(),
           lock_edit_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
-          lock_delete_at: new Date(8640000000000000).toISOString(),
+          lock_delete_at: FAR_FUTURE_ISO,
           images: mediaUrls.length > 0 ? JSON.stringify(mediaUrls) : null,
           audio_urls: audioUrls.length > 0 ? JSON.stringify(audioUrls) : null,
         })
@@ -396,9 +409,11 @@ export function CapsuleEditorContent() {
       setShowSealingRitual(false)
       setShowSuccess(true)
     } catch (err: any) {
-      // Fehler nicht verschlucken: Ritual schließen, Fehler im Editor zeigen.
+      // Fehler nicht verschlucken: Ritual schließen, Grund prominent zeigen.
+      const message = err?.message || t('editorSealError')
       setShowSealingRitual(false)
-      setError(err.message || t('editorSealError'))
+      setError(message)
+      setSendError(message)
     } finally {
       setIsSealing(false)
     }
@@ -1205,6 +1220,29 @@ export function CapsuleEditorContent() {
         )}
       </AnimatePresence>
 
+      {/* Sende-Ladezustand — erscheint sofort, sobald versendet wird, damit
+          nie „nichts passiert". Liegt über dem Ritual (z-55) und verschwindet,
+          wenn Erfolg oder Fehler feststeht. */}
+      <AnimatePresence>
+        {isSealing && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[55] flex flex-col items-center justify-center gap-5"
+            style={{ background: 'rgba(10, 8, 6, 0.72)', backdropFilter: 'blur(2px)' }}
+          >
+            <div
+              className="h-12 w-12 rounded-full border-[3px] border-white/25 border-t-white/90 animate-spin"
+              aria-hidden
+            />
+            <p className="text-base font-medium tracking-wide text-[#f2eadb]">
+              {t('editorSealing')}
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Success Modal */}
       <AnimatePresence>
         {showSuccess && (
@@ -1245,6 +1283,58 @@ export function CapsuleEditorContent() {
                 <Mail className="w-5 h-5" />
                 {t('editorOverview')}
               </Button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Fehler-Modal — unübersehbar, wenn der Versand scheitert. Zeigt den
+          echten Grund und lässt den Nutzer direkt erneut versiegeln. */}
+      <AnimatePresence>
+        {sendError && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4"
+            style={{ background: 'rgba(0, 0, 0, 0.5)' }}
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              className="w-full max-w-md rounded-3xl p-8 text-center"
+              style={{ background: '#FFFBF7' }}
+            >
+              <div className="w-20 h-20 rounded-full mx-auto mb-6 flex items-center justify-center" style={{ background: '#FEE2E2' }}>
+                <X className="w-10 h-10" style={{ color: '#DC2626' }} />
+              </div>
+              <h2 className="text-2xl font-bold mb-2" style={{ color: '#4A3428' }}>
+                {t('editorSealError')}
+              </h2>
+              <p className="mb-6 break-words text-sm" style={{ color: '#6B5B4F' }}>
+                {sendError}
+              </p>
+              <div className="flex flex-col gap-3">
+                <Button
+                  onClick={() => {
+                    setSendError('')
+                    setError('')
+                    setShowSealingRitual(true)
+                  }}
+                >
+                  <Lock className="w-5 h-5" />
+                  {t('editorSeal')}
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setSendError('')}
+                  className="text-sm underline"
+                  style={{ color: '#6B5B4F' }}
+                >
+                  {t('cmdClose')}
+                </button>
+              </div>
             </motion.div>
           </motion.div>
         )}

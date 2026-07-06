@@ -78,7 +78,9 @@ export async function POST(request: NextRequest) {
 
     // Sealed letters stay editable for 10 minutes; deletion stays available.
     const lockEditAt = new Date(now.getTime() + 10 * 60 * 1000)
-    const lockDeleteAt = new Date(8640000000000000)
+    // „Faktisch nie": Jahr 9999 statt JS-Maximaldatum (Jahr 275760), das
+    // Postgres timestamptz mit "time zone displacement out of range" ablehnt.
+    const lockDeleteAt = new Date('9999-12-31T00:00:00.000Z')
     const lockPreviewAt = new Date(deliveryDateTime.getTime() - 24 * 60 * 60 * 1000)
 
     // Create capsule
