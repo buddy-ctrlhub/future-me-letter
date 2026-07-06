@@ -238,12 +238,14 @@ export function TimeKeyRitual({
   const scratch = progress.breakWax
   const sealBroken = mode === 'unlock' && scratch >= 1
 
-  // Flap: −150° (folded back, open) → 0° (closed over the pocket).
-  const flapAngle = -150 + closeProgress * 150
-  // Edge-on is at rotateX = −90° (closeProgress 0.4). Exactly there the flap
+  // Flap: −180° (fully folded up and over, open) → 0° (closed over the
+  // pocket). At −180° the flap lies flat, mirrored above the top edge and
+  // attached at the fold line — the classic open-envelope silhouette. Any
+  // angle short of −180° floats detached above the envelope in perspective.
+  const flapAngle = -180 + closeProgress * 180
+  // Edge-on is at rotateX = −90° (closeProgress 0.5). Exactly there the flap
   // swaps stacking order — and a short fade around that point hides the
-  // one-frame artifact of the swap. Away from edge-on it is fully opaque,
-  // so the open flap stands visibly behind the envelope.
+  // one-frame artifact of the swap.
   const flapOnTop = flapAngle > -90
   const flapOpacity = Math.min(1, Math.abs(flapAngle + 90) / 16)
   // Closing deepens the flap's cast shadow; open it barely floats.
@@ -401,23 +403,19 @@ export function TimeKeyRitual({
               animate={{ rotateX: flapAngle, opacity: flapOpacity }}
               transition={dragging ? { duration: 0 } : { rotateX: spring, opacity: { duration: 0.1 } }}
             >
-              {/* Outer face */}
+              {/* One face, two materials: past edge-on the browser shows the
+                  element's back — we swap to the inner-paper gradient there.
+                  (Two stacked backface-hidden faces mis-placed the open flap:
+                  the inner face flipped around its own center, painting a
+                  detached triangle far above the envelope.) */}
               <div
                 className="absolute inset-0 rounded-t-[10px] [clip-path:polygon(0_0,100%_0,50%_58%)]"
                 style={{
-                  background: 'linear-gradient(180deg, #f2e3c2 0%, #e0cba0 45%, #cdb27f 100%)',
+                  background: flapOnTop
+                    ? 'linear-gradient(180deg, #f2e3c2 0%, #e0cba0 45%, #cdb27f 100%)'
+                    : 'linear-gradient(0deg, #c9b183 0%, #b1955f 70%, #9c814d 100%)',
                   boxShadow: 'inset 0 2px 3px rgba(255,255,255,.35)',
-                  backfaceVisibility: 'hidden',
                   filter: flapShadow,
-                }}
-              />
-              {/* Inner face — what you see while the flap stands open */}
-              <div
-                className="absolute inset-0 rounded-t-[10px] [clip-path:polygon(0_0,100%_0,50%_58%)]"
-                style={{
-                  background: 'linear-gradient(180deg, #c9b183 0%, #b1955f 70%, #9c814d 100%)',
-                  transform: 'rotateX(180deg)',
-                  backfaceVisibility: 'hidden',
                 }}
               />
             </motion.div>
