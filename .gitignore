@@ -1,5 +1,3 @@
-nul
-
 # dependencies / build
 node_modules/
 .next/
@@ -12,6 +10,7 @@ tsconfig.tsbuildinfo
 # local tooling & artifacts
 .vercel/
 .superpowers/
+.claude/
 supabase/.temp/
 test-results/
 *.log
