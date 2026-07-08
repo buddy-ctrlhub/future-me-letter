@@ -1,26 +1,41 @@
-# Message Future Me - AI Build
+# Message Future Me
 
-> **"Write to yourself. Receive from the past."**
+> „Ein Brief aus der Vergangenheit, geschrieben von dir, für dich."
 
-Eine moderne Zeitkapsel-Web-App mit der du Briefe an dein zukünftiges Ich schreibst.
+Eine Zeitkapsel-Web-App: Briefe an das eigene zukünftige Ich schreiben, versiegeln und erst am gewählten Datum wieder öffnen können.
 
----
+## Features
 
-## 🚀 Schnellstart
+- Magic-Link-Authentifizierung (Supabase Auth)
+- Rich-Text-Editor für Briefe (TipTap)
+- Bilder & Sprachnachrichten als Anhang
+- Frei wählbares Zustelldatum mit Countdown bis zur Öffnung
+- Zeitsperre: versiegelte Briefe sind bis zum Zustelldatum weder editierbar noch löschbar
+- Automatischer E-Mail-Versand bei Zustellung (Cron + Resend)
+- Mehrsprachig (DE/EN)
 
-### 1. Abhängigkeiten installieren
+## Tech Stack
+
+| Bereich | Technologie |
+|---|---|
+| Framework | Next.js 14 (App Router) |
+| Sprache | TypeScript |
+| Datenbank & Auth | Supabase (PostgreSQL, Magic Link Auth, Storage) |
+| Editor | TipTap |
+| Styling | Tailwind CSS |
+| Animation | Framer Motion, react-three-fiber |
+| State | Zustand |
+| Validierung | Zod |
+| E-Mail | Resend |
+
+## Setup
 
 ```bash
 npm install
-```
-
-### 2. Umgebungsvariablen einrichten
-
-```bash
 cp .env.example .env.local
 ```
 
-Fülle die folgenden Variablen in `.env.local`:
+`.env.local` ausfüllen:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
@@ -29,15 +44,15 @@ SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
 NEXT_PUBLIC_APP_URL=http://localhost:8080
 ```
 
-### 3. Database Setup
+**Datenbank:**
 
-1. Erstelle ein Projekt auf [Supabase](https://supabase.com)
-2. Führe `supabase/schema.sql` im SQL Editor aus
-3. Konfiguriere Auth URLs:
+1. Projekt auf [Supabase](https://supabase.com) anlegen
+2. `supabase/schema.sql` im SQL-Editor ausführen
+3. Auth-URLs konfigurieren:
    - Site URL: `http://localhost:8080`
-   - Redirect URLs: `http://localhost:8080/auth/callback`
+   - Redirect URL: `http://localhost:8080/auth/callback`
 
-### 4. Entwicklung starten
+**Entwicklung starten:**
 
 ```bash
 npm run dev
@@ -45,64 +60,38 @@ npm run dev
 
 Öffne [http://localhost:8080](http://localhost:8080)
 
----
-
-## 📁 Projektstruktur
+## Projektstruktur
 
 ```
-message-future-me-ai/
-├── src/
-│   ├── app/                    # Next.js App Router
-│   │   ├── page.tsx            # Landing Page
-│   │   ├── auth/               # Auth Flow
-│   │   ├── dashboard/          # User Dashboard
-│   │   ├── capsule/            # Capsule Editor & Viewer
-│   │   ├── faq/                # FAQ Page
-│   │   └── api/                # API Routes
-│   │       ├── auth/           # Auth Endpoints
-│   │       ├── capsules/       # Capsule CRUD
-│   │       └── cron/           # Cron Jobs
-│   ├── components/
-│   │   └── ui/                 # UI Components
-│   └── lib/
-│       ├── supabase/           # Supabase Client
-│       ├── schemas.ts          # Zod Validation
-│       ├── types.ts            # TypeScript Types
-│       └── utils.ts            # Helper Functions
-├── supabase/
-│   └── schema.sql              # Database Schema
-└── package.json
+src/
+├── app/
+│   ├── page.tsx          # Landing Page
+│   ├── auth/             # Auth Flow
+│   ├── dashboard/        # Übersicht der eigenen Kapseln
+│   ├── capsule/          # Editor & Viewer
+│   ├── faq/
+│   └── api/
+│       ├── auth/
+│       ├── capsules/     # Capsule CRUD
+│       └── cron/         # Zustell-Job
+├── components/ui/
+└── lib/
+    ├── supabase/
+    ├── schemas.ts
+    ├── types.ts
+    └── utils.ts
+supabase/
+└── schema.sql
 ```
 
----
+## Tests
 
-## 🎯 Features
+```bash
+npm run test        # statische Checks + Build
+npm run test:e2e     # End-to-End Flow
+npm run test:visual  # visueller Smoke-Test
+```
 
-- [x] Magic Link Auth
-- [x] Dashboard mit Capsule-Liste
-- [x] Rich Text Editor (TipTap)
-- [x] Datum wählen für Delivery
-- [x] Time Locks (Edit/Delete)
-- [x] Email Delivery (via Cron)
-- [x] FAQ Page
-- [ ] Voice Memos
-- [ ] Datei-Upload
-- [ ] Onboarding Tour
+## Lizenz
 
----
-
-## 🛠️ Tech Stack
-
-- **Framework:** Next.js 14 (App Router)
-- **Database:** Supabase (PostgreSQL)
-- **Auth:** Supabase Auth (Magic Link)
-- **Editor:** TipTap
-- **Styling:** Tailwind CSS
-- **Animations:** Framer Motion
-- **Validation:** Zod
-
----
-
-## 📝 Lizenz
-
-MIT - Für alle kostenlos nutzbar.
+MIT

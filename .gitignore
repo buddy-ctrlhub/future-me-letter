@@ -7,6 +7,9 @@ tsconfig.tsbuildinfo
 .env.local
 .env*.local
 
+# internal dev docs (not part of the public project)
+docs/
+
 # local tooling & artifacts
 .vercel/
 .superpowers/
