@@ -1,22 +1,46 @@
 # dependencies / build
+
 node_modules/
+
 .next/
+
 tsconfig.tsbuildinfo
 
+
+
 # secrets — never commit
-.env.local
-.env*.local
+
+.env
+
+.env.*
+
+!.env.example
+
+
 
 # internal dev docs (not part of the public project)
+
 docs/
 
+
+
 # local tooling & artifacts
+
 .vercel/
+
 .superpowers/
+
 .claude/
+
 supabase/.temp/
+
 test-results/
+
 *.log
 
+
+
 # browser-automation artifacts
+
 .playwright-mcp/
+
