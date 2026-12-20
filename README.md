@@ -99,3 +99,5 @@ MIT
 ---
 
 *Made with passion by Buddy*
+
+Lizenziert unter der PolyForm Noncommercial License 1.0.0 (siehe LICENSE). Kommerzielle Nutzung nur mit Erlaubnis von Alaa Alali.
