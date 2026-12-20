@@ -95,3 +95,7 @@ npm run test:visual  # visueller Smoke-Test
 ## Lizenz
 
 MIT
+
+---
+
+*Made with passion by Buddy*
