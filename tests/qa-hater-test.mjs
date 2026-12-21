@@ -133,15 +133,19 @@ async function run() {
   await page.screenshot({ path: path.join(OUT_DIR, '02-auth.png'), fullPage: true });
 
   // Formular leer absenden
-  const submitBtn = await page.$('button[type="submit"], button:has-text("Anmelden"), button:has-text("Senden")');
-  if (submitBtn) {
+  // Locators instead of element handles: the auth page re-renders (framer
+  // motion), and a handle to the old button is detached by the time it clicks.
+  const submitBtn = page.locator('form button[type="submit"]').first();
+  if (await submitBtn.count()) {
     await submitBtn.click();
     await sleep(500);
     await page.screenshot({ path: path.join(OUT_DIR, '02-auth-empty-submit.png') });
     
-    // Fehlermeldung prüfen
+    // Fehlermeldung prüfen: the app renders the error with role="alert".
+    // Timeout, weil React erst hydratisieren muss, bevor der Submit Handler läuft.
+    const alertText = (await page.locator('[role="alert"]').first().textContent({ timeout: 3000 }).catch(() => '')) || '';
     const errorText = await page.textContent('body');
-    if (errorText.includes('fehler') || errorText.includes('Fehler') || errorText.includes('required')) {
+    if (alertText.trim() || errorText.includes('fehler') || errorText.includes('Fehler') || errorText.includes('required')) {
       addForm(
         'Auth-Formular leer absenden',
         'Fehlermeldung erscheint',
@@ -159,10 +163,10 @@ async function run() {
   }
 
   // XSS-Test
-  const emailInput = await page.$('input[type="email"], input[placeholder*="mail"]');
-  if (emailInput) {
+  const emailInput = page.locator('input[type="email"], input[placeholder*="mail"]').first();
+  if (await emailInput.count()) {
     await emailInput.fill('<script>alert("xss")</script>');
-    if (submitBtn) await submitBtn.click();
+    if (await submitBtn.count()) await submitBtn.click();
     await sleep(500);
     await page.screenshot({ path: path.join(OUT_DIR, '02-auth-xss.png') });
     
