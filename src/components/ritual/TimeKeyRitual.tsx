@@ -22,7 +22,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { Check } from 'lucide-react'
 import { useI18n } from '@/lib/i18n'
 import {
@@ -45,12 +45,17 @@ interface TimeKeyRitualProps {
   busy?: boolean
   className?: string
   deliveryDate?: string
+  /** Offer the leave path (skip button + Escape). The caller decides what
+   * leaving means; the ritual itself never blocks the user. */
+  skippable?: boolean
 }
 
 /** Vertical drag distance (px) that equals full progress for a phase. */
 const DRAG_TRAVEL_PX = 130
 /** Pointer movement (px) under which a release still counts as a tap. */
 const TAP_SLOP_PX = 12
+/** Reduced motion: no arcs, no springs, no loops — only this short fade. */
+const REDUCED_DURATION = 0.15
 
 /** Drag direction per phase: +1 = downward drag advances, -1 = upward. */
 const DRAG_DIRECTION: Partial<Record<RitualPhase, 1 | -1>> = {
@@ -74,14 +79,24 @@ function formatSealDate(dateValue: string | undefined, locale: string) {
   }).format(normalized)
 }
 
+function releaseCapture(element: Element, pointerId: number) {
+  // Pointer capture is dropped automatically on pointercancel; releasing
+  // twice throws, so only release what we still hold.
+  if (element.hasPointerCapture?.(pointerId)) element.releasePointerCapture(pointerId)
+}
+
 export function TimeKeyRitual({
   mode,
   onComplete,
   busy = false,
   className = '',
   deliveryDate,
+  skippable = false,
 }: TimeKeyRitualProps) {
-  const { locale, t } = useI18n()
+  const { locale, t, dir } = useI18n()
+  const isRtl = dir === 'rtl'
+  const reducedMotion = useReducedMotion() ?? false
+  const settle = reducedMotion ? { duration: REDUCED_DURATION, ease: 'easeOut' as const } : spring
 
   const machine = useRitualMachine({
     mode,
@@ -110,6 +125,42 @@ export function TimeKeyRitual({
   })
   const { phase, progress, completed } = machine
 
+  // ── Focus: the ritual is a modal surface ────────────────────────────────
+  const sectionRef = useRef<HTMLElement | null>(null)
+  const previousFocusRef = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const first = sectionRef.current?.querySelector<HTMLElement>('[data-ritual-autofocus]')
+    ;(first ?? sectionRef.current)?.focus()
+    return () => previousFocusRef.current?.focus()
+  }, [])
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key === 'Escape') {
+      if (skippable) {
+        event.stopPropagation()
+        machine.skip()
+      }
+      return
+    }
+    if (event.key !== 'Tab') return
+    // Keep Tab inside the dialog: there is no page behind it.
+    const focusable = sectionRef.current?.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+    )
+    if (!focusable || focusable.length === 0) return
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
+
   // ── Gesture controller ─────────────────────────────────────────────────
   const activePointerRef = useRef<number | null>(null)
   const startYRef = useRef(0)
@@ -121,15 +172,12 @@ export function TimeKeyRitual({
   // Live gestures bind 1:1 to the pointer (no spring chasing the finger);
   // the spring only takes over on release for the settle.
   const [dragging, setDragging] = useState(false)
-  const reducedMotionRef = useRef(false)
-  if (typeof window !== 'undefined') {
-    reducedMotionRef.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  }
 
   const dragLayerActive = DRAG_DIRECTION[phase] !== undefined && !busy && !completed
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (busy || completed) return
+    if (event.pointerType === 'mouse' && event.button !== 0) return
 
     activePointerRef.current = event.pointerId
     startYRef.current = event.clientY
@@ -160,13 +208,13 @@ export function TimeKeyRitual({
 
     activePointerRef.current = null
     setDragging(false)
-    event.currentTarget.releasePointerCapture(event.pointerId)
+    releaseCapture(event.currentTarget, event.pointerId)
     if (busy || completed) return
 
     if (movedRef.current < TAP_SLOP_PX) {
       // Reduzierte Bewegung: ein bewusster Tap schließt die Phase ab.
       // Sonst ist ein Tap nur ein Anstupsen — geöffnet wird mit der Hand.
-      if (reducedMotionRef.current) machine.accessibleAdvance()
+      if (reducedMotion) machine.accessibleAdvance()
       else machine.tapAdvance()
       return
     }
@@ -180,6 +228,7 @@ export function TimeKeyRitual({
   // ── Wax-scratch controller (unlock, breakWax phase) ────────────────────
   const onWaxPointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (busy || completed || machine.getPhase() !== 'breakWax') return
+    if (event.pointerType === 'mouse' && event.button !== 0) return
 
     activePointerRef.current = event.pointerId
     lastScratchXRef.current = event.clientX
@@ -219,11 +268,11 @@ export function TimeKeyRitual({
     if (activePointerRef.current !== event.pointerId) return
 
     activePointerRef.current = null
-    event.currentTarget.releasePointerCapture(event.pointerId)
+    releaseCapture(event.currentTarget, event.pointerId)
     if (busy || completed || machine.getPhase() !== 'breakWax') return
 
     if (movedRef.current < TAP_SLOP_PX) {
-      if (reducedMotionRef.current) machine.accessibleAdvance()
+      if (reducedMotion) machine.accessibleAdvance()
       else machine.tapAdvance()
     }
   }
@@ -298,8 +347,16 @@ export function TimeKeyRitual({
 
   return (
     <section
+      ref={sectionRef}
       data-testid="time-key-ritual"
-      className={`relative flex h-full w-full touch-none select-none flex-col items-center justify-center overflow-hidden ${className}`}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ritual-headline"
+      aria-describedby="ritual-instruction"
+      tabIndex={-1}
+      dir={dir}
+      onKeyDown={onKeyDown}
+      className={`relative flex h-full w-full touch-none select-none flex-col items-center justify-center overflow-hidden outline-none ${className}`}
       style={{ backgroundColor: 'var(--ritual-bg)', color: 'var(--ritual-text)' }}
     >
       <div
@@ -309,11 +366,17 @@ export function TimeKeyRitual({
         }}
       />
 
+      {/* One live region for the phase pair: the visible headline and
+          instruction change together and are announced once. */}
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {headline} {instruction}
+      </div>
+
       <div className="relative z-10 grid h-full w-full max-w-5xl grid-rows-[auto_minmax(0,1fr)_auto] items-center justify-items-center gap-3 px-4 py-5 sm:gap-5 sm:px-5 sm:py-8">
         <header className="relative z-20 flex w-full max-w-3xl items-start justify-between gap-3 sm:gap-4">
           <div className="min-w-0">
             <p className="mb-1 text-[10px] uppercase tracking-[0.16em] sm:mb-2 sm:text-xs" style={{ color: 'var(--ritual-text-muted)' }}>{t('ritualSealEyebrow')}</p>
-            <h2 className="text-2xl font-semibold leading-[1.02] sm:text-5xl">{headline}</h2>
+            <h2 id="ritual-headline" className="text-2xl font-semibold leading-[1.02] sm:text-5xl">{headline}</h2>
           </div>
           <div className="shrink-0 rounded-full px-3 py-1.5 text-center font-serif text-[11px] font-semibold leading-tight shadow-md sm:px-4 sm:py-2 sm:text-sm" style={{ backgroundColor: 'rgba(244, 234, 215, 0.08)', color: 'rgba(244, 234, 215, 0.8)' }}>
             {sealDate}
@@ -351,14 +414,14 @@ export function TimeKeyRitual({
 
             {/* The letter paper */}
             <motion.div
-              className="absolute left-[9%] top-[7%] z-[3] h-[88%] w-[82%] rounded-[5px] px-[6%] pt-[5%]"
+              className="absolute left-[9%] top-[7%] z-[3] h-[88%] w-[82%] rounded-[5px] px-[6%] pt-[5%] text-start"
               style={{
                 background: 'linear-gradient(180deg, #fdf7ea 0%, #f4e9d2 100%)',
                 boxShadow: paperShadow,
               }}
               initial={false}
               animate={{ y: `${paperTranslate}%` }}
-              transition={dragging ? { duration: 0 } : spring}
+              transition={dragging ? { duration: 0 } : settle}
             >
               <p className="mb-[5%] truncate font-serif text-[clamp(13px,3.2cqw,19px)] italic" style={{ color: '#4a3428' }}>
                 {t('ritualLetterGreeting')}
@@ -402,7 +465,7 @@ export function TimeKeyRitual({
               }}
               initial={false}
               animate={{ rotateX: flapAngle }}
-              transition={dragging ? { duration: 0 } : { rotateX: spring }}
+              transition={dragging ? { duration: 0 } : { rotateX: settle }}
             >
               {/* A single flap face. Because the arc never passes edge-on, the
                   same outer surface is visible the whole time — no material or
@@ -437,9 +500,13 @@ export function TimeKeyRitual({
                 x: '-50%',
                 y: '-50%',
                 opacity: mode === 'unlock' && !sealBroken ? Math.max(0.3, 1 - scratch * 0.55) : sealVisibleTarget,
-                scale: mode === 'seal' ? (stamped ? [0.4, 1.16, 0.94, 1] : 0.4) : 1,
+                scale: mode === 'seal'
+                  ? (stamped ? (reducedMotion ? 1 : [0.4, 1.16, 0.94, 1]) : 0.4)
+                  : 1,
               }}
-              transition={mode === 'seal' ? { duration: 0.55, ease: 'easeOut' } : { duration: 0.45 }}
+              transition={mode === 'seal'
+                ? (reducedMotion ? { duration: REDUCED_DURATION } : { duration: 0.55, ease: 'easeOut' })
+                : { duration: reducedMotion ? REDUCED_DURATION : 0.45 }}
             >
               {/* Round shadow as its own layer — attached to the halves it
                   would be clipped into a square by their clip-paths. */}
@@ -463,7 +530,7 @@ export function TimeKeyRitual({
                   animate={half !== null && sealBroken
                     ? { x: half === 0 ? '-38%' : '38%', y: '24%', rotate: half === 0 ? -24 : 20, opacity: 0 }
                     : { x: 0, y: 0, rotate: 0, opacity: 1 }}
-                  transition={{ duration: 0.45, ease: 'easeIn' }}
+                  transition={{ duration: reducedMotion ? REDUCED_DURATION : 0.45, ease: 'easeIn' }}
                 >
                   <div
                     className="grid h-full w-full place-items-center text-center font-serif font-bold leading-tight"
@@ -487,15 +554,15 @@ export function TimeKeyRitual({
                 <>
                   <span
                     className="absolute left-[16%] top-[48%] h-[3px] w-[68%] rounded-full bg-[#ffd9cb]/80"
-                    style={{ transform: `rotate(-17deg) scaleX(${scratch})`, transformOrigin: 'left center' }}
+                    style={{ transform: `rotate(${isRtl ? 17 : -17}deg) scaleX(${scratch})`, transformOrigin: isRtl ? 'right center' : 'left center' }}
                   />
                   <span
                     className="absolute left-[30%] top-[28%] h-[2px] w-[46%] rounded-full bg-[#ffd9cb]/60"
-                    style={{ transform: `rotate(41deg) scaleX(${Math.max(0, scratch - 0.3) / 0.7})`, transformOrigin: 'left center' }}
+                    style={{ transform: `rotate(${isRtl ? -41 : 41}deg) scaleX(${Math.max(0, scratch - 0.3) / 0.7})`, transformOrigin: isRtl ? 'right center' : 'left center' }}
                   />
                   <span
                     className="absolute left-[22%] top-[66%] h-[2px] w-[40%] rounded-full bg-[#ffd9cb]/50"
-                    style={{ transform: `rotate(9deg) scaleX(${Math.max(0, scratch - 0.55) / 0.45})`, transformOrigin: 'left center' }}
+                    style={{ transform: `rotate(${isRtl ? -9 : 9}deg) scaleX(${Math.max(0, scratch - 0.55) / 0.45})`, transformOrigin: isRtl ? 'right center' : 'left center' }}
                   />
                 </>
               )}
@@ -508,12 +575,14 @@ export function TimeKeyRitual({
                   key="stamp-tool"
                   className="pointer-events-none absolute left-1/2 top-[56%] z-[35] w-[19%]"
                   initial={{ x: '-50%', y: '-150%', opacity: 0 }}
-                  animate={{ x: '-50%', y: ['-128%', '-118%', '-128%'], opacity: 1 }}
-                  exit={{ x: '-50%', y: '-58%', scaleY: [1, 0.9, 1], opacity: [1, 1, 0], transition: { duration: 0.5, times: [0, 0.35, 1], ease: 'easeIn' } }}
-                  transition={{
-                    y: { duration: 1.6, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' },
-                    opacity: { duration: 0.35 },
-                  }}
+                  animate={{ x: '-50%', y: reducedMotion ? '-120%' : ['-128%', '-118%', '-128%'], opacity: 1 }}
+                  exit={{ x: '-50%', y: '-58%', scaleY: [1, 0.9, 1], opacity: [1, 1, 0], transition: { duration: reducedMotion ? REDUCED_DURATION : 0.5, times: [0, 0.35, 1], ease: 'easeIn' } }}
+                  transition={reducedMotion
+                    ? { duration: REDUCED_DURATION }
+                    : {
+                        y: { duration: 1.6, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' },
+                        opacity: { duration: 0.35 },
+                      }}
                 >
                   {/* Handle */}
                   <div className="mx-auto h-[58px] w-[22%] rounded-t-full rounded-b-[24%] sm:h-[72px]"
@@ -557,11 +626,18 @@ export function TimeKeyRitual({
                 onPointerMove={onWaxPointerMove}
                 onPointerUp={onWaxPointerUp}
                 onPointerCancel={onWaxPointerUp}
+                onClick={(event) => {
+                  // Keyboard activation (Enter/Space) reports detail 0; pointer
+                  // taps already went through the pointer handlers above.
+                  if (event.detail !== 0) return
+                  if (reducedMotion) machine.accessibleAdvance()
+                  else machine.tapAdvance()
+                }}
               >
                 <span
                   className="absolute left-1/2 top-1/2 h-1.5 w-[55%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#f8eadc]/50 shadow-[0_0_14px_rgba(255,226,215,.35)]"
                   style={{
-                    transform: `translate(-50%,-50%) rotate(${-26 + scratch * 50}deg)`,
+                    transform: `translate(-50%,-50%) rotate(${isRtl ? 26 - scratch * 50 : -26 + scratch * 50}deg)`,
                     opacity: 0.3 + scratch * 0.5,
                   }}
                 />
@@ -581,7 +657,15 @@ export function TimeKeyRitual({
         </div>
 
         <footer className="relative z-20 grid w-full max-w-3xl justify-items-center gap-4 text-center">
-          <div className="h-1.5 w-[min(520px,88vw)] overflow-hidden rounded-full" style={{ backgroundColor: 'rgba(255, 255, 255, 0.18)' }}>
+          <div
+            className="h-1.5 w-[min(520px,88vw)] overflow-hidden rounded-full"
+            style={{ backgroundColor: 'rgba(255, 255, 255, 0.18)' }}
+            role="progressbar"
+            aria-label={t('ritualSealEyebrow')}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(machine.overallProgress * 100)}
+          >
             <div
               className="h-full rounded-full transition-[width] duration-200 ease-out"
               style={{
@@ -590,27 +674,40 @@ export function TimeKeyRitual({
               }}
             />
           </div>
-          <p className="min-h-6 px-2 text-sm leading-snug text-[#f2eadb]/90 sm:text-base">{instruction}</p>
-          {!completed && (
-            // Keyboard/switch path: the drag gestures stay the primary
-            // interaction, but every phase can also be completed with one
-            // deliberate Enter/Space activation (WCAG 2.1.1, 2.5.7).
-            <button
-              type="button"
-              data-testid="ritual-accessible-advance"
-              onClick={() => machine.accessibleAdvance()}
-              disabled={busy}
-              className="rounded-full border border-[#f4ead7]/40 px-5 py-2 text-sm font-semibold text-[#f4ead7] transition hover:bg-[#f4ead7]/10 focus-visible:outline-[#f4ead7] disabled:opacity-40"
-            >
-              {t('ritualContinue')}
-            </button>
-          )}
+          <p id="ritual-instruction" className="min-h-6 px-2 text-sm leading-snug text-[#f2eadb]/90 sm:text-base">{instruction}</p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {!completed && (
+              // Keyboard/switch path: the drag gestures stay the primary
+              // interaction, but every phase can also be completed with one
+              // deliberate Enter/Space activation (WCAG 2.1.1, 2.5.7).
+              <button
+                type="button"
+                data-testid="ritual-accessible-advance"
+                data-ritual-autofocus
+                onClick={() => machine.accessibleAdvance()}
+                disabled={busy}
+                className="rounded-full border border-[#f4ead7]/40 px-5 py-2 text-sm font-semibold text-[#f4ead7] transition hover:bg-[#f4ead7]/10 focus-visible:outline-[#f4ead7] disabled:opacity-40"
+              >
+                {t('ritualContinue')}
+              </button>
+            )}
+            {skippable && !completed && (
+              <button
+                type="button"
+                data-testid="ritual-skip"
+                onClick={() => machine.skip()}
+                className="rounded-full px-4 py-2 text-sm font-medium text-[#f4ead7]/60 underline-offset-4 transition hover:text-[#f4ead7] hover:underline focus-visible:outline-[#f4ead7]"
+              >
+                {t('ritualSkip')}
+              </button>
+            )}
+          </div>
           {completed && (
             <motion.div
               className="grid h-16 w-16 place-items-center rounded-full border border-[#d4a574]/40 bg-[#d4a574]/10"
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
-              transition={spring}
+              transition={settle}
             >
               <Check className="h-8 w-8 text-[#e8bd5a]" />
             </motion.div>

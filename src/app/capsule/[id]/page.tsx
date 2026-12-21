@@ -3,9 +3,9 @@
 
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { Capsule } from '@/lib/types'
@@ -16,6 +16,7 @@ import { TimeKeyRitual } from '@/components/ritual/TimeKeyRitual'
 import { DustParticles } from '@/components/DustParticles'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { useHybridParallax } from '@/lib/parallax'
+import { createDemoCapsules, isDevPreviewMode } from '@/lib/dev-mode'
 
 import { useI18n } from '@/lib/i18n'
 
@@ -76,24 +77,46 @@ export default function CapsuleViewPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { t, dir, locale } = useI18n()
+  const reducedMotion = useReducedMotion() ?? false
   const isPrintMode = searchParams.get('print') === '1'
   const [capsule, setCapsule] = useState<Capsule | null>(null)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [errorKind, setErrorKind] = useState<'' | 'missing' | 'network'>('')
+  const [retry, setRetry] = useState(0)
   const [isSealBreaking, setIsSealBreaking] = useState(false)
   const [isContentVisible, setIsContentVisible] = useState(false)
   const [showDust, setShowDust] = useState(false)
+  // An opened letter stays opened for this visit; the ritual is replayable.
+  const [openedBefore, setOpenedBefore] = useState(false)
+  const [ritualRun, setRitualRun] = useState(0)
+  const revealTimerRef = useRef<number | null>(null)
 
   const id = params.id as string
+  const openedKey = `mfm-opened:${id}`
   const supabase = createClient()
 
   // Parallax ref for the paper — dezent (±5px), kein Lesen behindern
   const paperRef = useHybridParallax({ sensitivity: 0.02, maxOffset: 5, smoothing: 0.04 })
 
   useEffect(() => {
+    let active = true
     const fetchCapsule = async () => {
+      setLoading(true)
       try {
+        // Dev preview (?test=1): demo capsules keep the ritual reachable for
+        // local browser verification without a session. Disabled in production.
+        if (isDevPreviewMode()) {
+          const demo = createDemoCapsules(locale).find((item) => item.id === id)
+          if (demo) {
+            if (!active) return
+            setCapsule(demo)
+            setErrorKind('')
+            return
+          }
+        }
+
         const { data: { user } } = await supabase.auth.getUser()
+        if (!active) return
 
         if (!user) {
           router.push('/auth')
@@ -107,30 +130,33 @@ export default function CapsuleViewPage() {
           .eq('user_id', user.id)
           .single()
 
+        if (!active) return
         if (fetchError) {
-          if (fetchError.code === 'PGRST116') {
-            setError(t('openMissing'))
-          } else {
-            setError(t('openMissing'))
-          }
+          // PGRST116 = no row: the letter is missing. Everything else is a
+          // real failure (network, auth, server) and must say so.
+          setErrorKind(fetchError.code === 'PGRST116' ? 'missing' : 'network')
           return
         }
 
         setCapsule(data)
+        setErrorKind('')
         if (isPrintMode) {
           setIsSealBreaking(true)
           setIsContentVisible(true)
         }
       } catch (err) {
         console.error('Error:', err)
-        setError(t('openMissing'))
+        if (active) setErrorKind('network')
       } finally {
-        setLoading(false)
+        if (active) setLoading(false)
       }
     }
 
     fetchCapsule()
-  }, [id, locale, supabase, router, searchParams, t, isPrintMode])
+    return () => {
+      active = false
+    }
+  }, [id, locale, supabase, router, searchParams, t, isPrintMode, retry])
 
   useEffect(() => {
     if (isPrintMode && isContentVisible) {
@@ -139,28 +165,72 @@ export default function CapsuleViewPage() {
     }
   }, [isPrintMode, isContentVisible])
 
-  const handleSealBreak = useCallback(() => {
-    // Stille nach dem Bruch — der Moment der Wahrheit
-    // 1. Dust Particles start
-    setShowDust(true)
-
-    // 2. Brief erscheint mit sanftem Fade-in (nach 800ms)
-    setTimeout(() => {
+  // Revisits skip the ritual: the letter was already opened in this session.
+  useEffect(() => {
+    let opened = false
+    try {
+      opened = window.sessionStorage.getItem(openedKey) === '1'
+    } catch {
+      // Private mode without storage: replay the ritual, nothing breaks.
+    }
+    setOpenedBefore(opened)
+    if (opened) {
+      setIsSealBreaking(true)
       setIsContentVisible(true)
-    }, 800)
+    }
+  }, [openedKey])
 
-    // 3. Seal vollständig verschwunden
-    setIsSealBreaking(true)
+  // The reveal delay must not outlive the page.
+  useEffect(() => () => {
+    if (revealTimerRef.current) window.clearTimeout(revealTimerRef.current)
   }, [])
+
+  useEffect(() => {
+    if (isContentVisible && !isPrintMode) paperRef.current?.focus({ preventScroll: true })
+  }, [isContentVisible, isPrintMode, paperRef])
+
+  const handleSealBreak = useCallback(() => {
+    // Stille nach dem Bruch — der Moment der Wahrheit.
+    setShowDust(true)
+    setIsSealBreaking(true)
+    try {
+      window.sessionStorage.setItem(openedKey, '1')
+    } catch {
+      // No storage, no memory of the open — only affects this nicety.
+    }
+
+    // Letter appears with a soft fade-in; short enough that it is readable
+    // about 1.2s after the last gesture.
+    if (revealTimerRef.current) window.clearTimeout(revealTimerRef.current)
+    revealTimerRef.current = window.setTimeout(
+      () => setIsContentVisible(true),
+      reducedMotion ? 150 : 350,
+    )
+  }, [openedKey, reducedMotion])
+
+  const replayRitual = useCallback(() => {
+    try {
+      window.sessionStorage.removeItem(openedKey)
+    } catch {
+      // Nothing stored, nothing to clear.
+    }
+    if (revealTimerRef.current) window.clearTimeout(revealTimerRef.current)
+    setOpenedBefore(false)
+    setIsSealBreaking(false)
+    setIsContentVisible(false)
+    setShowDust(false)
+    setRitualRun((run) => run + 1)
+  }, [openedKey])
 
   // Capsule is readable if: status is 'sent'/'delivered' OR delivery date has passed
   const isReady = capsule?.status === 'sent' || capsule?.status === 'delivered' ||
     (capsule ? new Date() >= new Date(capsule.delivery_date) : false)
 
   // Capsule is fully locked only if: scheduled AND delivery date not yet passed
-  const isFullyLocked = capsule?.status === 'scheduled' &&
-    capsule && new Date() < new Date(capsule.delivery_date) &&
-    capsule && new Date() < new Date(capsule.lock_preview_at)
+  const isFullyLocked = Boolean(capsule) &&
+    capsule!.status === 'scheduled' &&
+    new Date() < new Date(capsule!.delivery_date) &&
+    new Date() < new Date(capsule!.lock_preview_at)
 
   if (loading) {
     return (
@@ -178,7 +248,7 @@ export default function CapsuleViewPage() {
     )
   }
 
-  if (error || !capsule) {
+  if (errorKind || !capsule) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: '#FDF8F3' }}>
         <div className="text-center px-6">
@@ -188,16 +258,25 @@ export default function CapsuleViewPage() {
           >
             <Lock className="w-8 h-8" style={{ color: '#DC2626' }} />
           </div>
-          <h1 className="text-2xl font-bold mb-2" style={{ color: '#4A3428', fontFamily: "'Cormorant Garamond', Georgia, serif" }}>
-            {error || t('openMissing')}
+          <h1 className="text-2xl font-bold mb-6" style={{ color: '#4A3428', fontFamily: "'Cormorant Garamond', Georgia, serif" }}>
+            {errorKind === 'network' ? t('openNetworkError') : t('openMissing')}
           </h1>
-          <Link href='/dashboard'>
-            <Button>{t('openBack')}</Button>
-          </Link>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {errorKind === 'network' && (
+              <Button onClick={() => setRetry((count) => count + 1)}>{t('openRetry')}</Button>
+            )}
+            <Link href='/dashboard'>
+              <Button variant="secondary">{t('openBack')}</Button>
+            </Link>
+          </div>
         </div>
       </div>
     )
   }
+
+  // Reduced motion: every reveal is the same short fade, no stagger.
+  const reveal = (delay: number, duration: number) =>
+    reducedMotion ? { duration: 0.15 } : { delay, duration }
 
   return (
     <div className="min-h-screen relative overflow-hidden mfm-page">
@@ -316,36 +395,38 @@ export default function CapsuleViewPage() {
 
             {/* === AKT II: DAS WIEDERSEHEN === */}
 
-            {/* Opening Ritual — zieh den Brief aus dem Umschlag */}
-            <AnimatePresence>
-              {!isSealBreaking && !isPrintMode && (
-                <motion.div
-                  key="ritual-container"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="fixed inset-0 z-50 bg-[#0a0806]"
+            {/* Revisit: the letter was already opened in this session, so the
+                ritual is offered again instead of forced again. */}
+            {openedBefore && isContentVisible && (
+              <div className="mb-6 flex flex-wrap items-center justify-center gap-3">
+                <span
+                  className="inline-flex items-center gap-2 rounded-full border border-[#EDE4D8] bg-[#FFFBF7] px-4 py-1.5 text-xs font-semibold"
+                  style={{ color: '#6B5B4F' }}
                 >
-                  <TimeKeyRitual
-                    mode="unlock"
-                    onComplete={handleSealBreak}
-                  />
-                </motion.div>
-              )}
-            </AnimatePresence>
+                  <Eye className="w-3.5 h-3.5" />
+                  {t('openAlreadyOpened')}
+                </span>
+                <Button variant="ghost" size="sm" onClick={replayRitual}>
+                  {t('openReplayRitual')}
+                </Button>
+              </div>
+            )}
 
             {/* Phase 2: Der Brief entfaltet sich */}
             <AnimatePresence>
               {isContentVisible && (
                 <motion.div
                   ref={paperRef as any}
-                  initial={{ opacity: 0, y: 40 }}
+                  tabIndex={-1}
+                  initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 40 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    duration: 1.5,
-                    ease: [0.25, 0.46, 0.45, 0.94]
-                  }}
-                  className="relative mfm-print-letter-content"
+                  transition={reducedMotion
+                    ? { duration: 0.15 }
+                    : {
+                        duration: 0.5,
+                        ease: [0.25, 0.46, 0.45, 0.94]
+                      }}
+                  className="relative mfm-print-letter-content outline-none"
                 >
                   {/* Shadow */}
                   <div
@@ -369,7 +450,7 @@ export default function CapsuleViewPage() {
                       <motion.h1
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
-                        transition={{ delay: 0.3, duration: 1 }}
+                        transition={reveal(0.1, 0.4)}
                         className="text-2xl md:text-3xl font-bold mb-8"
                         style={{ color: '#1C1917', fontFamily: "'Cormorant Garamond', Georgia, serif", overflowWrap: 'anywhere' }}
                       >
@@ -381,7 +462,7 @@ export default function CapsuleViewPage() {
                     <motion.div
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
-                      transition={{ delay: 0.6, duration: 1.2 }}
+                      transition={reveal(0.2, 0.5)}
                       className="mfm-print-letter-content whitespace-pre-wrap text-lg leading-8"
                       style={{ color: '#1C1917', fontFamily: "'Courier Prime', 'Courier New', monospace", overflowWrap: 'anywhere' }}
                     >
@@ -396,7 +477,7 @@ export default function CapsuleViewPage() {
                           <motion.div
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
-                            transition={{ delay: 1, duration: 1 }}
+                            transition={reveal(0.35, 0.5)}
                             className="mt-8 grid grid-cols-2 md:grid-cols-3 gap-4"
                           >
                             {images.map((url: string, i: number) => (
@@ -417,7 +498,7 @@ export default function CapsuleViewPage() {
                           <motion.div
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
-                            transition={{ delay: 1.2, duration: 1 }}
+                            transition={reveal(0.45, 0.5)}
                             className="mt-8 space-y-4"
                           >
                             <h3 className="text-lg font-semibold" style={{ color: '#1C1917', fontFamily: "'Cormorant Garamond', Georgia, serif" }}>
@@ -443,7 +524,7 @@ export default function CapsuleViewPage() {
                 <motion.div
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
-                  transition={{ delay: 2, duration: 1.5 }}
+                  transition={reveal(0.6, 0.8)}
                   className="text-center mt-16"
                 >
                   <p
@@ -505,6 +586,28 @@ export default function CapsuleViewPage() {
           </motion.div>
         )}
       </main>
+
+      {/* Opening Ritual as the last layer of the page: outside main's stacking
+          context, so the sticky header never paints above it. */}
+      <AnimatePresence>
+        {isReady && !isSealBreaking && !isPrintMode && (
+          <motion.div
+            key="ritual-container"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: reducedMotion ? 0.15 : undefined }}
+            className="fixed inset-0 z-50 bg-[#0a0806]"
+          >
+            <TimeKeyRitual
+              key={ritualRun}
+              mode="unlock"
+              skippable
+              onComplete={handleSealBreak}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

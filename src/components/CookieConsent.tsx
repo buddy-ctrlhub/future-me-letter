@@ -10,11 +10,15 @@ export function CookieConsent() {
   const [show, setShow] = useState(false)
 
   useEffect(() => {
-    const consent = localStorage.getItem('mfm-cookie-consent')
-    if (!consent) {
-      const timer = setTimeout(() => setShow(true), 800)
-      return () => clearTimeout(timer)
-    }
+    if (localStorage.getItem('mfm-cookie-consent')) return
+    // Never cover an open modal (the letter ritual owns the screen):
+    // wait until no aria-modal dialog is present, then ask.
+    const timer = window.setInterval(() => {
+      if (document.querySelector('[aria-modal="true"]')) return
+      setShow(true)
+      window.clearInterval(timer)
+    }, 800)
+    return () => window.clearInterval(timer)
   }, [])
 
   const accept = () => {

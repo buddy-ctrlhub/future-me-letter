@@ -15,10 +15,12 @@
  * Rules enforced here, so the view can stay dumb:
  * - Only the active phase's progress can change; everything else is frozen.
  * - A phase completes exactly once; the advance to the next phase is
- *   scheduled with a tracked timeout that is cancelled on unmount.
+ *   scheduled with a tracked timeout that is cancelled on unmount/reset.
  * - On gesture release, progress past SNAP_THRESHOLD completes the phase,
  *   otherwise it snaps back to 0 — the same rule for every drag phase.
  * - `done` fires onComplete exactly once, after the settle delay.
+ * - reset() re-arms the machine so the ritual can be entered again.
+ * - skip() leaves the ritual immediately and fires onComplete once.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -52,8 +54,9 @@ const PHASE_SETTLE_MS: Partial<Record<RitualPhase, number>> = {
   open: 200,
   pull: 260,
 }
-/** Pause on `done` before onComplete hands control back to the page. */
-const DONE_SETTLE_MS = 700
+/** Pause on `done` before onComplete hands control back to the page.
+ * Kept short: the letter should be readable about 1.2s after the last gesture. */
+const DONE_SETTLE_MS = 400
 
 export type RitualProgress = Record<Exclude<RitualPhase, 'done'>, number>
 
@@ -86,6 +89,9 @@ export function useRitualMachine({ mode, onComplete, onPhaseComplete, busy = fal
   const progressRef = useRef(progress)
   const completedRef = useRef(completed)
   const busyRef = useRef(busy)
+  // True from the moment a phase completes until the next phase is active:
+  // freezes gesture input so one phase can never fire twice.
+  const completingRef = useRef(false)
   const timeoutsRef = useRef<number[]>([])
   const onCompleteRef = useRef(onComplete)
   const onPhaseCompleteRef = useRef(onPhaseComplete)
@@ -101,16 +107,28 @@ export function useRitualMachine({ mode, onComplete, onPhaseComplete, busy = fal
     timeoutsRef.current.push(id)
   }, [])
 
-  // Reset fully when the mode changes; cancel everything on unmount.
-  useEffect(() => {
+  const cancelScheduled = useCallback(() => {
+    timeoutsRef.current.forEach(window.clearTimeout)
+    timeoutsRef.current = []
+  }, [])
+
+  /** Re-arm the machine from scratch: same sequence, no pending timers. */
+  const reset = useCallback(() => {
+    cancelScheduled()
+    completingRef.current = false
+    completedRef.current = false
+    phaseRef.current = SEQUENCES[mode][0]
+    progressRef.current = initialProgress()
     setPhase(SEQUENCES[mode][0])
     setProgress(initialProgress())
     setCompleted(false)
-    return () => {
-      timeoutsRef.current.forEach(window.clearTimeout)
-      timeoutsRef.current = []
-    }
-  }, [mode])
+  }, [cancelScheduled, mode])
+
+  // Reset fully when the mode changes; cancel everything on unmount.
+  useEffect(() => {
+    reset()
+    return cancelScheduled
+  }, [reset, cancelScheduled])
 
   const writeProgress = useCallback((key: Exclude<RitualPhase, 'done'>, value: number) => {
     const next = { ...progressRef.current, [key]: clamp01(value) }
@@ -126,6 +144,7 @@ export function useRitualMachine({ mode, onComplete, onPhaseComplete, busy = fal
     const next = seq[index + 1]
     if (!next) return
 
+    completingRef.current = false
     phaseRef.current = next
     setPhase(next)
 
@@ -138,9 +157,10 @@ export function useRitualMachine({ mode, onComplete, onPhaseComplete, busy = fal
 
   /** Complete the currently active phase (guarded, idempotent). */
   const completePhase = useCallback((target: Exclude<RitualPhase, 'done'>) => {
-    if (busyRef.current || completedRef.current) return
+    if (busyRef.current || completedRef.current || completingRef.current) return
     if (phaseRef.current !== target) return
 
+    completingRef.current = true
     writeProgress(target, 1)
     onPhaseCompleteRef.current?.(target)
 
@@ -154,7 +174,7 @@ export function useRitualMachine({ mode, onComplete, onPhaseComplete, busy = fal
 
   /** Live drag/scratch update — only the active phase may move. */
   const updateGesture = useCallback((target: Exclude<RitualPhase, 'done'>, value: number) => {
-    if (busyRef.current || completedRef.current) return
+    if (busyRef.current || completedRef.current || completingRef.current) return
     if (phaseRef.current !== target) return
 
     const next = clamp01(value)
@@ -168,7 +188,7 @@ export function useRitualMachine({ mode, onComplete, onPhaseComplete, busy = fal
 
   /** Gesture released: snap forward past the threshold, otherwise back to 0. */
   const releaseGesture = useCallback((target: Exclude<RitualPhase, 'done'>) => {
-    if (busyRef.current || completedRef.current) return
+    if (busyRef.current || completedRef.current || completingRef.current) return
     if (phaseRef.current !== target) return
     if (target === 'breakWax') return // scratch progress never snaps back
 
@@ -185,7 +205,7 @@ export function useRitualMachine({ mode, onComplete, onPhaseComplete, busy = fal
    * Exception: stamping IS a press, so a tap on the stamp phase counts fully.
    */
   const tapAdvance = useCallback(() => {
-    if (busyRef.current || completedRef.current) return
+    if (busyRef.current || completedRef.current || completingRef.current) return
     const current = phaseRef.current
     if (current === 'done') return
 
@@ -210,11 +230,23 @@ export function useRitualMachine({ mode, onComplete, onPhaseComplete, busy = fal
    * completes the active phase. The view gates this behind user preference.
    */
   const accessibleAdvance = useCallback(() => {
-    if (busyRef.current || completedRef.current) return
+    if (busyRef.current || completedRef.current || completingRef.current) return
     const current = phaseRef.current
     if (current === 'done') return
     completePhase(current)
   }, [completePhase])
+
+  /** Leave the ritual now: no settle, onComplete exactly once. */
+  const skip = useCallback(() => {
+    if (completedRef.current) return
+    cancelScheduled()
+    completingRef.current = false
+    completedRef.current = true
+    phaseRef.current = 'done'
+    setPhase('done')
+    setCompleted(true)
+    schedule(() => onCompleteRef.current(), 0)
+  }, [cancelScheduled, schedule])
 
   const overallProgress = useMemo(() => {
     const seq = SEQUENCES[mode]
@@ -232,6 +264,8 @@ export function useRitualMachine({ mode, onComplete, onPhaseComplete, busy = fal
     releaseGesture,
     tapAdvance,
     accessibleAdvance,
+    reset,
+    skip,
     getProgress: () => progressRef.current,
     getPhase: () => phaseRef.current,
   }

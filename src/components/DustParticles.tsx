@@ -96,10 +96,13 @@ export function DustParticles({
     const elapsed = timestamp - startTimeRef.current
     const progress = Math.min(elapsed / duration, 1)
 
-    // Clear with fade effect (trails)
+    // Fade old particles instead of painting over the page: the canvas must
+    // stay transparent, or the trails become an opaque veil above the letter.
     const { width, height } = sizeRef.current
-    ctx.fillStyle = 'rgba(253, 248, 243, 0.15)'
+    ctx.globalCompositeOperation = 'destination-out'
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.15)'
     ctx.fillRect(0, 0, width, height)
+    ctx.globalCompositeOperation = 'source-over'
 
     const particles = particlesRef.current
 
