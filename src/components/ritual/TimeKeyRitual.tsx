@@ -599,12 +599,14 @@ export function TimeKeyRitual({
                 }}
               />
 
-              {/* Interior — the lining visible through the opening */}
+              {/* Interior lining, from the top fold down to the pocket edge.
+                  Warm kraft, not a black hole: the strips beside the letter
+                  must read as the inside of the envelope. */}
               <div
-                className="absolute inset-x-0 top-0 z-[1] h-[38%] rounded-t-[10px]"
+                className="absolute inset-x-0 top-0 z-[1] h-[54%] rounded-t-[10px]"
                 style={{
-                  background: 'linear-gradient(180deg, #3a2c15 0%, #5a4626 55%, #7a6440 100%)',
-                  boxShadow: 'inset 0 14px 22px rgba(0,0,0,.42), inset 0 -10px 18px rgba(0,0,0,.18)',
+                  background: 'linear-gradient(180deg, #755c35 0%, #8f7245 48%, #ab8a57 100%)',
+                  boxShadow: 'inset 0 14px 22px rgba(30,18,6,.30), inset 0 -10px 18px rgba(30,18,6,.12)',
                 }}
               />
 
@@ -631,22 +633,42 @@ export function TimeKeyRitual({
                 ))}
               </motion.div>
 
-              {/* Front pocket — one coherent surface with a soft center seam */}
+              {/* Envelope front above the pocket while the flap is closed: the
+                  side panels beside the flap. Opaque paper so the letter never
+                  shows through; it dissolves exactly as the flap opens and
+                  reveals the lining. */}
               <div
-                className="absolute inset-0 z-[10] rounded-[10px] [clip-path:polygon(0_0,50%_56%,0_100%)]"
-                style={{ background: 'linear-gradient(100deg, #ecdcba 0%, #d9c396 60%, #cbb17e 100%)' }}
-              />
-              <div
-                className="absolute inset-0 z-[10] rounded-[10px] [clip-path:polygon(100%_0,50%_56%,100%_100%)]"
-                style={{ background: 'linear-gradient(260deg, #ecdcba 0%, #d9c396 60%, #cbb17e 100%)' }}
-              />
-              <div
-                className="absolute inset-0 z-[11] rounded-[10px] [clip-path:polygon(0_100%,50%_52%,100%_100%)]"
+                className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-[54%] rounded-t-[10px]"
                 style={{
-                  background: 'linear-gradient(180deg, #e6d4ad 0%, #d3bd8d 55%, #c1a672 100%)',
-                  filter: 'drop-shadow(0 -2px 3px rgba(74,52,30,.18))',
+                  background: 'linear-gradient(180deg, #eddbb6 0%, #e0caa0 60%, #d4bd92 100%)',
+                  opacity: 1 - flapTravel,
                 }}
               />
+
+              {/* Front pocket: one opaque panel with a straight top edge. The
+                  letter slides behind it and only emerges above it. */}
+              <div
+                className="absolute inset-x-0 bottom-0 top-[54%] z-[10] overflow-hidden rounded-b-[10px]"
+                style={{
+                  background:
+                    'linear-gradient(90deg, rgba(255,248,230,.10) 0%, rgba(255,248,230,0) 46%, rgba(74,50,22,.05) 54%, rgba(74,50,22,.10) 100%), linear-gradient(180deg, #e6d4ad 0%, #d3bd8d 55%, #c1a672 100%)',
+                  boxShadow:
+                    'inset 0 2px 0 rgba(255,246,226,.55), 0 -8px 16px rgba(30,18,6,.18), 0 14px 28px rgba(0,0,0,.28)',
+                }}
+              >
+                {/* Fold seams inside the pocket only: the side panels meet the
+                    bottom panel. Pure decoration, the letter never shows
+                    through. viewBox matches the panel's 8/5 envelope aspect. */}
+                <svg
+                  viewBox="0 0 800 230"
+                  preserveAspectRatio="none"
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                  aria-hidden="true"
+                >
+                  <path d="M0 230 L400 96" stroke="#5f4526" strokeOpacity="0.18" strokeWidth="2" />
+                  <path d="M800 230 L400 96" stroke="#5f4526" strokeOpacity="0.18" strokeWidth="2" />
+                </svg>
+              </div>
 
               {/* Flap folded back behind the envelope (inner face toward us).
                   Starts exactly edge-on (90°) and hangs up/back from there.
