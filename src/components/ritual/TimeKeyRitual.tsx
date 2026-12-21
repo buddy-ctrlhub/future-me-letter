@@ -599,12 +599,12 @@ export function TimeKeyRitual({
                 }}
               />
 
-              {/* Interior — the dark slot visible through the opening */}
+              {/* Interior — the lining visible through the opening */}
               <div
-                className="absolute inset-x-[2%] top-[1.5%] z-[1] h-[38%] rounded-t-[8px]"
+                className="absolute inset-x-0 top-0 z-[1] h-[38%] rounded-t-[10px]"
                 style={{
-                  background: 'linear-gradient(180deg, #33260f 0%, #52401f 55%, #6b5638 100%)',
-                  boxShadow: 'inset 0 10px 18px rgba(0,0,0,.55)',
+                  background: 'linear-gradient(180deg, #3a2c15 0%, #5a4626 55%, #7a6440 100%)',
+                  boxShadow: 'inset 0 14px 22px rgba(0,0,0,.42), inset 0 -10px 18px rgba(0,0,0,.18)',
                 }}
               />
 
