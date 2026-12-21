@@ -7,7 +7,9 @@ const read = (path) => readFileSync(join(root, path), 'utf8')
 
 const editor = read('src/app/capsule/new/CapsuleEditorContent.tsx')
 assert.match(editor, /10 \* 60 \* 1000/, 'sealed letters should keep a 10 minute edit window')
-assert.match(editor, /lock_delete_at: new Date\(8640000000000000\)/, 'delete lock should be effectively disabled when sealing')
+// Year 9999, not the JS max date: Postgres timestamptz overflows on the timezone shift.
+assert.match(editor, /const FAR_FUTURE_ISO = new Date\('9999-12-31/, 'delete lock should be effectively disabled when sealing')
+assert.match(editor, /lock_delete_at: FAR_FUTURE_ISO/, 'delete lock should use the far-future constant')
 
 const dashboard = read('src/app/dashboard/page.tsx')
 assert.match(dashboard, /canEditCapsule/, 'dashboard should decide whether a sealed letter is still editable')
@@ -19,7 +21,7 @@ assert.doesNotMatch(dashboard, /Feather/, 'dashboard should not use the old gene
 
 const apiCreate = read('src/app/api/capsules/route.ts')
 assert.match(apiCreate, /10 \* 60 \* 1000/, 'API-created capsules should also use a 10 minute edit lock')
-assert.match(apiCreate, /new Date\(8640000000000000\)/, 'API-created capsules should remain deletable')
+assert.match(apiCreate, /new Date\('9999-12-31/, 'API-created capsules should remain deletable')
 
 const apiById = read('src/app/api/capsules/[id]/route.ts')
 assert.doesNotMatch(apiById, /Löschen ist nicht mehr möglich/, 'API delete should not reject because of lock_delete_at')

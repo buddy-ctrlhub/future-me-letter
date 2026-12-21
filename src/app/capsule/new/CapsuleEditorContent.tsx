@@ -24,7 +24,7 @@ const FAR_FUTURE_ISO = new Date('9999-12-31T00:00:00.000Z').toISOString()
 export function CapsuleEditorContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const draftIdParam = searchParams.get('draft')
+  const draftIdParam = searchParams.get('draft') ?? searchParams.get('edit')
   // The URL param is only the initial value: after the first save we keep the
   // returned id in state, otherwise a second save would insert a new draft.
   const [draftId, setDraftId] = useState<string | null>(draftIdParam)

@@ -18,7 +18,7 @@ assert.doesNotMatch(magic, /kopiere diesen Link|copy this link|انسخ هذا �
 const templates = read('src/lib/email-templates.ts')
 assert.match(templates, /Dein Brief ist angekommen/, 'arrival email should be branded around the letter moment')
 assert.match(templates, /max-width: 560px/, 'capsule emails should use the upgraded responsive width')
-assert.match(templates, /border-radius: 22px/, 'capsule emails should use the polished card shell')
+assert.match(templates, /border-radius: 24px/, 'capsule emails should use the polished card shell')
 assert.match(templates, /Noto Naskh Arabic/, 'capsule emails should use Arabic-friendly typography')
 assert.doesNotMatch(templates, /📖 Brief lesen|📖 Read message|📖 اقرأ الرسالة/, 'primary email buttons should not depend on emoji')
 

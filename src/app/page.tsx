@@ -53,7 +53,7 @@ export default function HomePage() {
       <nav className="relative z-50 px-5 py-5 sm:px-8 lg:px-12">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <BrandLogo size="md" />
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4">
             <Link href="/faq" className="hidden text-sm font-semibold text-ink-light transition hover:text-primary sm:inline">
               {t('navFaq')}
             </Link>
@@ -258,7 +258,7 @@ export default function HomePage() {
       <footer className="border-t border-parchment-dark px-6 py-12 lg:px-12" style={{ backgroundColor: 'var(--parchment-dark)' }}>
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 sm:flex-row">
           <BrandLogo size="sm" />
-          <div className="flex items-center gap-8 text-sm font-medium text-ink-light">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm font-medium text-ink-light sm:gap-8">
             <Link href="/faq" className="hover:text-primary transition-colors">{t('navFaq')}</Link>
             <Link href="/privacy" className="hover:text-primary transition-colors">{t('navPrivacy')}</Link>
             <Link href="/impressum" className="hover:text-primary transition-colors">{t('navImpressum')}</Link>

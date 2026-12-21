@@ -21,10 +21,8 @@ Eine Zeitkapsel-Web-App: Briefe an das eigene zukünftige Ich schreiben, versieg
 | Framework | Next.js 14 (App Router) |
 | Sprache | TypeScript |
 | Datenbank & Auth | Supabase (PostgreSQL, Magic Link Auth, Storage) |
-| Editor | TipTap |
 | Styling | Tailwind CSS |
-| Animation | Framer Motion, react-three-fiber |
-| State | Zustand |
+| Animation | Framer Motion |
 | Validierung | Zod |
 | E-Mail | Resend |
 
@@ -48,7 +46,8 @@ NEXT_PUBLIC_APP_URL=http://localhost:8080
 
 1. Projekt auf [Supabase](https://supabase.com) anlegen
 2. `supabase/schema.sql` im SQL-Editor ausführen
-3. Auth-URLs konfigurieren:
+3. Alle Dateien aus `supabase/migrations/` der Reihe nach ausführen (Storage-Bucket und Policies, Feedback-Tabelle, Reminder-Spalten)
+4. Auth-URLs konfigurieren:
    - Site URL: `http://localhost:8080`
    - Redirect URL: `http://localhost:8080/auth/callback`
 
@@ -94,10 +93,8 @@ npm run test:visual  # visueller Smoke-Test
 
 ## Lizenz
 
-MIT
+Lizenziert unter der PolyForm Noncommercial License 1.0.0 (siehe LICENSE). Kommerzielle Nutzung nur mit Erlaubnis von Alaa Alali.
 
 ---
 
 *Made with passion by Buddy*
-
-Lizenziert unter der PolyForm Noncommercial License 1.0.0 (siehe LICENSE). Kommerzielle Nutzung nur mit Erlaubnis von Alaa Alali.

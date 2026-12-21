@@ -43,6 +43,8 @@ function MagicLinkHandler() {
             refresh_token: data.refresh_token,
           })
 
+          // Browser storage fallback under the Supabase storage key: some
+          // environments cannot persist the session cookie in time.
           if (data.session) {
             localStorage.setItem('sb-mspdbqsrzgncrmbtzjse-auth-token', JSON.stringify(data.session))
           }

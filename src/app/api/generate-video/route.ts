@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Replicate from 'replicate'
 import { createClient } from '@/lib/supabase/server'
+import { createRateLimiter } from '@/lib/rate-limit'
 
 const replicate = new Replicate({
   auth: process.env.REPLICATE_API_TOKEN,
 })
+
+// Every call costs real credits: throttle a logged-in account, not the IP.
+const videoLimiter = createRateLimiter({ limit: 5, windowMs: 60_000 })
 
 const MODEL_MAP: Record<string, string> = {
   'seedance-2.0': 'bytedance/seedance-2.0',
@@ -18,6 +22,9 @@ export async function POST(request: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) {
       return NextResponse.json({ error: 'Nicht angemeldet' }, { status: 401 })
+    }
+    if (!videoLimiter(user.id).allowed) {
+      return NextResponse.json({ error: 'Zu viele Anfragen. Bitte kurz warten.' }, { status: 429 })
     }
 
     const body = await request.json()
@@ -56,7 +63,7 @@ export async function POST(request: NextRequest) {
   } catch (err: any) {
     console.error('Replicate video error:', err)
     return NextResponse.json(
-      { error: err.message || 'Videogenerierung fehlgeschlagen' },
+      { error: 'Videogenerierung fehlgeschlagen' },
       { status: 500 }
     )
   }

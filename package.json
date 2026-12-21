@@ -7,7 +7,7 @@
     "dev:clean": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\" && next dev -p 8080",
     "build": "next build",
     "start": "next start",
-    "test:static": "node tests/ritual-static.test.mjs && node tests/i18n-static.test.mjs && node tests/release-ux-static.test.mjs",
+    "test:static": "node tests/run-static.mjs",
     "test:e2e": "node tests/editor-flow-e2e.mjs",
     "test:visual": "node tests/visual-smoke-e2e.mjs",
     "test": "npm run test:static && npm run build",

@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { createRateLimiter } from '@/lib/rate-limit'
 
 type Action = 'polish' | 'spellcheck' | 'expand' | 'continue'
 type Language = 'de' | 'en' | 'ar'
 
 const USER_SAFE_ERROR = 'Ich konnte gerade nicht helfen. Versuch es gleich nochmal.'
 const DEFAULT_FREE_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b:free'
+
+// Each call spends the shared model quota: throttle per account.
+const polishLimiter = createRateLimiter({ limit: 10, windowMs: 60_000 })
 
 const prompts: Record<Language, Record<Action, (text: string) => string>> = {
   de: {
@@ -33,6 +37,9 @@ export async function POST(request: NextRequest) {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: 'Nicht angemeldet' }, { status: 401 })
+    if (!polishLimiter(user.id).allowed) {
+      return NextResponse.json({ error: 'Zu viele Anfragen. Bitte kurz warten.' }, { status: 429 })
+    }
 
     const { text, action = 'polish', language = 'de' } = await request.json()
     if (!text || typeof text !== 'string') {

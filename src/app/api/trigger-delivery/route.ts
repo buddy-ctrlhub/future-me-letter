@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { isAuthorizedCronRequest } from '@/lib/cron-auth'
 import { sendCapsuleDeliveredEmail } from '@/lib/email-templates'
 
 // Admin/debug endpoint: trigger delivery for a specific capsule (or all pending).
@@ -8,8 +9,7 @@ import { sendCapsuleDeliveredEmail } from '@/lib/email-templates'
 // force-deliver other people's capsules ahead of their date.
 
 export async function GET(request: NextRequest) {
-  const authHeader = request.headers.get('authorization')
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isAuthorizedCronRequest(request.headers.get('authorization'), process.env.CRON_SECRET)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
@@ -82,6 +82,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ message: 'Done', results })
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    console.error('Trigger delivery failed:', error)
+    return NextResponse.json({ error: 'Delivery trigger failed' }, { status: 500 })
   }
 }
