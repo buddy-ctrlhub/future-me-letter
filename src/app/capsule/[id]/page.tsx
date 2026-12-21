@@ -11,7 +11,7 @@ import { createClient } from '@/lib/supabase/client'
 import { Capsule } from '@/lib/types'
 import { Button } from '@/components/ui/Button'
 import { formatDate, getCountdownText } from '@/lib/utils'
-import { ArrowLeft, Calendar, Eye, Send, Lock, KeyRound, Shield } from 'lucide-react'
+import { ArrowLeft, Calendar, Eye, Send, Lock, KeyRound, Shield, RefreshCw } from 'lucide-react'
 import { TimeKeyRitual } from '@/components/ritual/TimeKeyRitual'
 import { DustParticles } from '@/components/DustParticles'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
@@ -193,6 +193,9 @@ export default function CapsuleViewPage() {
     // Stille nach dem Bruch — der Moment der Wahrheit.
     setShowDust(true)
     setIsSealBreaking(true)
+    // The letter is open from now on: the "already opened / replay" line
+    // must be there immediately, not only after a reload.
+    setOpenedBefore(true)
     try {
       window.sessionStorage.setItem(openedKey, '1')
     } catch {
@@ -350,22 +353,22 @@ export default function CapsuleViewPage() {
               animate={{ opacity: 1, y: 0 }}
               className="mb-8 text-center mfm-neon-shell rounded-[24px] p-5"
             >
-              <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
-                <span className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-                  <KeyRound className="w-3.5 h-3.5" />
+              <div className="flex flex-wrap items-center justify-center gap-2 mb-3">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/5 px-2.5 py-0.5 text-[11px] font-medium text-primary/80">
+                  <KeyRound className="w-3 h-3" />
                   {t('openKey')}
                 </span>
-                <span className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/20 px-3 py-1 text-xs font-semibold text-ink">
-                  <Calendar className="w-3.5 h-3.5" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/25 bg-gold/10 px-2.5 py-0.5 text-[11px] font-medium text-ink/80">
+                  <Calendar className="w-3 h-3" />
                   {t('openArrivalDay')}
                 </span>
-                <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-                  <Shield className="w-3.5 h-3.5" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/70 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700/90">
+                  <Shield className="w-3 h-3" />
                   {t('openSealed')}
                 </span>
               </div>
               <div
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium mb-4"
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium mb-3"
                 style={{
                   background: capsule.status === 'sent' || capsule.status === 'delivered'
                     ? '#D1FAE5'
@@ -389,7 +392,9 @@ export default function CapsuleViewPage() {
               </div>
 
               <p className="text-sm" style={{ color: '#8B7355' }}>
-                {t('openMeta', { created: formatDate(capsule.created_at, locale), delivery: formatDate(capsule.delivery_date, locale) })}
+                {new Date(capsule.delivery_date) <= new Date(capsule.created_at)
+                  ? t('openMetaArrived', { date: formatDate(capsule.delivery_date, locale) })
+                  : t('openMeta', { created: formatDate(capsule.created_at, locale), delivery: formatDate(capsule.delivery_date, locale) })}
               </p>
             </motion.div>
 
@@ -398,17 +403,22 @@ export default function CapsuleViewPage() {
             {/* Revisit: the letter was already opened in this session, so the
                 ritual is offered again instead of forced again. */}
             {openedBefore && isContentVisible && (
-              <div className="mb-6 flex flex-wrap items-center justify-center gap-3">
+              <div className="mb-6 flex flex-wrap items-center justify-center gap-2">
                 <span
-                  className="inline-flex items-center gap-2 rounded-full border border-[#EDE4D8] bg-[#FFFBF7] px-4 py-1.5 text-xs font-semibold"
+                  className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#EDE4D8] bg-[#FFFBF7] px-4 py-1.5 text-xs font-semibold"
                   style={{ color: '#6B5B4F' }}
                 >
                   <Eye className="w-3.5 h-3.5" />
                   {t('openAlreadyOpened')}
                 </span>
-                <Button variant="ghost" size="sm" onClick={replayRitual}>
+                <button
+                  type="button"
+                  onClick={replayRitual}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#722F37]/25 bg-[#FFFBF7] px-4 py-2 text-xs font-semibold text-[#722F37] transition-transform duration-150 active:scale-[0.97] [@media(hover:hover)]:hover:bg-[#722F37]/5"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
                   {t('openReplayRitual')}
-                </Button>
+                </button>
               </div>
             )}
 
@@ -530,7 +540,7 @@ export default function CapsuleViewPage() {
                   <p
                     className="text-sm italic"
                     style={{
-                      color: '#8B7355',
+                      color: '#6B5B4F',
                       fontFamily: "'Cormorant Garamond', Georgia, serif",
                       letterSpacing: '0.5px'
                     }}
@@ -539,7 +549,7 @@ export default function CapsuleViewPage() {
                   </p>
                   <p
                     className="text-xs mt-4"
-                    style={{ color: 'rgba(139, 115, 85, 0.4)' }}
+                    style={{ color: '#8B7355' }}
                   >
                     Dflr · Message Future Me
                   </p>
@@ -603,6 +613,7 @@ export default function CapsuleViewPage() {
               key={ritualRun}
               mode="unlock"
               skippable
+              deliveryDate={capsule.delivery_date}
               onComplete={handleSealBreak}
             />
           </motion.div>

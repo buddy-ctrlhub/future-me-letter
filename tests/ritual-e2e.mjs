@@ -37,6 +37,13 @@ async function openRitual(page) {
   await dialog(page).waitFor({ state: 'visible', timeout: 20_000 })
 }
 
+// The demo delivered capsule arrived yesterday: the seal must show the
+// arrival date, never today's date.
+const yesterday = new Date()
+yesterday.setDate(yesterday.getDate() - 1)
+yesterday.setHours(9, 0, 0, 0)
+const expectedSealDate = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' }).format(yesterday)
+
 async function finishViaContinue(page) {
   for (let step = 0; step < 3; step++) {
     await advance(page)
@@ -117,6 +124,18 @@ for (const [name, viewport] of [['mobile-390', { width: 390, height: 844 }], ['d
   await page.keyboard.press('Escape')
   await page.getByText('Eine Nachricht von letzter Woche').waitFor({ state: 'visible', timeout: 5000 })
   assert.equal(await dialog(page).count(), 0, 'Escape leaves the ritual')
+  // No reload: the already-opened line must return on its own after a replay.
+  await page.getByText('Bereits geöffnet').waitFor({ state: 'visible', timeout: 3000 })
+  assert.deepEqual(errors, [])
+  await context.close()
+}
+
+// ── 3b. The seal carries the arrival date, not today ────────────────────
+{
+  const { context, page, errors } = await newPage()
+  await openRitual(page)
+  const sealDate = (await page.getByTestId('seal-date-chip').innerText()).trim()
+  assert.equal(sealDate, expectedSealDate, 'the seal shows the arrival date')
   assert.deepEqual(errors, [])
   await context.close()
 }

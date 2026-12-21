@@ -7,14 +7,15 @@
  * - The envelope is layered like a real one: back panel → interior slot →
  *   the letter paper → front pocket → flap → wax seal. The paper slides
  *   INTO the pocket, never behind translucent layers.
- * - The flap travels a full arc (−178° open → 0° closed) around its top
- *   edge. While open it stands folded back BEHIND the paper; passing the
- *   edge-on point it switches stacking order and folds down OVER the
- *   pocket. The switch happens while the flap is invisible (edge-on),
- *   so it never pops.
+ * - The flap hinges at the top fold. Opening it lifts the face toward the
+ *   camera (0° → −90°, front layer), then folds over the top edge and hangs
+ *   behind the envelope (−90° → −152°, back layer, inner face). The layer
+ *   swap happens exactly edge-on, where nothing is visible.
  * - Sealing: a brass stamp hovers over the flap tip, descends on press,
- *   and the wax blooms beneath it. Unlocking: cracks grow across the wax
- *   while scratching; at the break the seal splits in two and falls away.
+ *   and the wax blooms beneath it. Unlocking: the wax is actually rubbed
+ *   away under the finger (an SVG mask erodes along the scratch path,
+ *   crumbs fall, cracks grow from the path); at the break the seal splits
+ *   into shards that fall away.
  *
  * All state transitions, guards and timing live in useRitualMachine;
  * this component maps pointer gestures onto the machine and renders the
@@ -57,6 +58,10 @@ const TAP_SLOP_PX = 12
 /** Reduced motion: no arcs, no springs, no loops — only this short fade. */
 const REDUCED_DURATION = 0.15
 
+/** The flap arc: lift to edge-on, then fold back over the top edge. */
+const FLAP_EDGE_ON_AT = 90 / 152
+const FLAP_MAX_ANGLE = 152
+
 /** Drag direction per phase: +1 = downward drag advances, -1 = upward. */
 const DRAG_DIRECTION: Partial<Record<RitualPhase, 1 | -1>> = {
   insert: 1,
@@ -66,9 +71,14 @@ const DRAG_DIRECTION: Partial<Record<RitualPhase, 1 | -1>> = {
 }
 
 const spring = { type: 'spring' as const, stiffness: 320, damping: 32 }
+const STRONG_EASE_OUT: [number, number, number, number] = [0.23, 1, 0.32, 1]
 
 function formatSealDate(dateValue: string | undefined, locale: string) {
-  const date = dateValue ? new Date(`${dateValue}T12:00:00`) : new Date()
+  // delivery_date may arrive as a plain day (YYYY-MM-DD) or a full
+  // timestamp; appending a time to a timestamp yields an invalid date.
+  const date = dateValue
+    ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(dateValue) ? `${dateValue}T12:00:00` : dateValue)
+    : new Date()
   const normalized = Number.isNaN(date.getTime()) ? new Date() : date
   const targetLocale = locale === 'ar' ? 'ar-SA' : locale === 'en' ? 'en-US' : 'de-DE'
 
@@ -83,6 +93,100 @@ function releaseCapture(element: Element, pointerId: number) {
   // Pointer capture is dropped automatically on pointercancel; releasing
   // twice throws, so only release what we still hold.
   if (element.hasPointerCapture?.(pointerId)) element.releasePointerCapture(pointerId)
+}
+
+// ── Wax geometry ─────────────────────────────────────────────────────────
+// The seal lives in its own 100×100 user space. The blob outline is a
+// slightly irregular circle, like wax pressed under a die and cooled.
+const WAX_BLOB =
+  'M50 3.5 C71 2 93.5 16 96 42 C98.5 68 80 95.5 52 96.5 C27 97.5 6 79 4.5 53 C3 27 25 4.5 50 3.5 Z'
+
+/** Coarse 8×8 damage grid: scratching the same line again wears less. */
+const WAX_GRID = 8
+
+/** The seal gives along these two ragged seams; the same lines are the
+ *  visible cracks while scratching and the shard borders at the break. */
+const WAX_SEAM_A: Array<[number, number]> = [[-6, 24], [14, 20], [26, 32], [22, 48], [36, 60], [30, 78], [38, 92], [30, 106]]
+const WAX_SEAM_B: Array<[number, number]> = [[106, 14], [86, 26], [74, 20], [60, 34], [66, 48], [52, 60], [58, 76], [46, 88], [42, 106]]
+
+function polylinePath(points: Array<[number, number]>) {
+  return points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ')
+}
+
+function polylineLength(points: Array<[number, number]>) {
+  let length = 0
+  for (let i = 1; i < points.length; i++) length += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1])
+  return length
+}
+
+/** Wax crumbs fly off the scratch edge and fall under gravity. */
+function spawnCrumbs(layer: HTMLDivElement | null, x: number, y: number, count: number) {
+  if (!layer) return
+  for (let i = 0; i < count; i++) {
+    const el = document.createElement('span')
+    const size = 1.5 + Math.random() * 3.5
+    el.style.cssText = `position:absolute;left:${x}%;top:${y}%;width:${size.toFixed(1)}px;height:${(size * (0.6 + Math.random() * 0.8)).toFixed(1)}px;border-radius:${Math.random() > 0.5 ? '50%' : '1.5px'};background:${Math.random() > 0.35 ? '#a42632' : '#701320'};pointer-events:none;will-change:transform,opacity;`
+    layer.appendChild(el)
+    const dx = (Math.random() - 0.5) * 56
+    const dy = 26 + Math.random() * 64
+    const rot = (Math.random() - 0.5) * 380
+    const anim = el.animate(
+      [
+        { transform: 'translate(0,0) rotate(0deg)', opacity: 1 },
+        { transform: `translate(${(dx * 0.55).toFixed(1)}px, ${(dy * 0.5).toFixed(1)}px) rotate(${(rot * 0.55).toFixed(0)}deg)`, opacity: 0.85, offset: 0.5 },
+        { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) rotate(${rot.toFixed(0)}deg)`, opacity: 0 },
+      ],
+      { duration: 520 + Math.random() * 460, easing: 'cubic-bezier(.45,0,.9,.5)' },
+    )
+    anim.onfinish = () => el.remove()
+  }
+}
+
+/** The triangular flap face, drawn as an SVG so its tip can flex. */
+function FlapFace({ inner, bend }: { inner: boolean; bend: number }) {
+  const tip = 290 + bend
+  return (
+    <svg viewBox="0 0 800 500" className="block h-full w-full" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={inner ? 'flapInner' : 'flapOuter'} x1="0" y1="0" x2="0" y2="1">
+          {inner ? (
+            <>
+              <stop offset="0" stopColor="#f7ecd4" />
+              <stop offset="0.55" stopColor="#ead8b4" />
+              <stop offset="1" stopColor="#dcc59a" />
+            </>
+          ) : (
+            <>
+              <stop offset="0" stopColor="#f4e6c6" />
+              <stop offset="0.5" stopColor="#e2cea4" />
+              <stop offset="1" stopColor="#cfb481" />
+            </>
+          )}
+        </linearGradient>
+        <linearGradient id={inner ? 'flapInnerShade' : 'flapOuterShade'} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#3c2810" stopOpacity="0" />
+          <stop offset="0.7" stopColor="#3c2810" stopOpacity="0.06" />
+          <stop offset="1" stopColor="#3c2810" stopOpacity="0.22" />
+        </linearGradient>
+      </defs>
+      <path d={`M0 0 L800 0 L432 ${(tip - 8).toFixed(1)} Q400 ${tip.toFixed(1)} 368 ${(tip - 8).toFixed(1)} Z`} fill={`url(#${inner ? 'flapInner' : 'flapOuter'})`} />
+      <path d={`M0 0 L800 0 L432 ${(tip - 8).toFixed(1)} Q400 ${tip.toFixed(1)} 368 ${(tip - 8).toFixed(1)} Z`} fill={`url(#${inner ? 'flapInnerShade' : 'flapOuterShade'})`} />
+      {inner && (
+        // Gum line along the folded edge, the giveaway of an opened envelope.
+        <path
+          d={`M14 14 L396 ${(tip - 16).toFixed(1)} L786 14`}
+          stroke="#c9ae7e"
+          strokeOpacity="0.55"
+          strokeWidth="3"
+          strokeDasharray="7 6"
+          fill="none"
+        />
+      )}
+      {!inner && (
+        <path d="M0 1.5 L800 1.5" stroke="#fff6e2" strokeOpacity="0.5" strokeWidth="3" />
+      )}
+    </svg>
+  )
 }
 
 export function TimeKeyRitual({
@@ -226,6 +330,27 @@ export function TimeKeyRitual({
   }
 
   // ── Wax-scratch controller (unlock, breakWax phase) ────────────────────
+  const scratchPathRef = useRef<SVGPathElement | null>(null)
+  const wearPathRef = useRef<SVGPathElement | null>(null)
+  const crumbLayerRef = useRef<HTMLDivElement | null>(null)
+  const sealRef = useRef<HTMLDivElement | null>(null)
+  const damageRef = useRef<Float32Array>(new Float32Array(WAX_GRID * WAX_GRID))
+
+  const addScratchSegment = (x0: number, y0: number, x1: number, y1: number, width: number) => {
+    const scratch = scratchPathRef.current
+    const wear = wearPathRef.current
+    if (!scratch || !wear) return
+    const d = `${scratch.getAttribute('d') ?? ''} L${x1.toFixed(1)} ${y1.toFixed(1)}`
+    if (!scratch.getAttribute('d')) {
+      scratch.setAttribute('d', `M${x0.toFixed(1)} ${y0.toFixed(1)} L${x1.toFixed(1)} ${y1.toFixed(1)}`)
+    } else {
+      scratch.setAttribute('d', d)
+    }
+    wear.setAttribute('d', scratch.getAttribute('d') ?? '')
+    scratch.setAttribute('stroke-width', width.toFixed(1))
+    wear.setAttribute('stroke-width', (width + 7).toFixed(1))
+  }
+
   const onWaxPointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (busy || completed || machine.getPhase() !== 'breakWax') return
     if (event.pointerType === 'mouse' && event.button !== 0) return
@@ -241,20 +366,52 @@ export function TimeKeyRitual({
     if (activePointerRef.current !== event.pointerId || busy || completed) return
     if (machine.getPhase() !== 'breakWax') return
 
-    // Accumulate real path length so natural back-and-forth scrubbing keeps
-    // making progress instead of collapsing when the finger swings back.
+    const seal = sealRef.current
+    if (!seal) return
+    const rect = seal.getBoundingClientRect()
+
     const dx = event.clientX - lastScratchXRef.current
     const dy = event.clientY - lastScratchYRef.current
     lastScratchXRef.current = event.clientX
     lastScratchYRef.current = event.clientY
     // Hektisches Schrubben zählt weniger: Schrittweite pro Event gedeckelt.
     const step = Math.min(Math.hypot(dx, dy), 24)
-    movedRef.current += step
+    if (step < 0.5) return
+
+    // Seal-local coordinates (0–100) so the mask matches the drawing.
+    const toLocal = (clientX: number, clientY: number): [number, number] => [
+      ((clientX - rect.left) / rect.width) * 100,
+      ((clientY - rect.top) / rect.height) * 100,
+    ]
+    const [x0, y0] = toLocal(event.clientX - dx, event.clientY - dy)
+    const [x1, y1] = toLocal(event.clientX, event.clientY)
+
+    // Area novelty: cells already worn down count less than fresh wax.
+    const samples = Math.max(2, Math.ceil(step / 3))
+    let fresh = 0
+    for (let i = 1; i <= samples; i++) {
+      const sx = x0 + ((x1 - x0) * i) / samples
+      const sy = y0 + ((y1 - y0) * i) / samples
+      const cx = Math.max(0, Math.min(WAX_GRID - 1, Math.floor((sx / 100) * WAX_GRID)))
+      const cy = Math.max(0, Math.min(WAX_GRID - 1, Math.floor((sy / 100) * WAX_GRID)))
+      const index = cy * WAX_GRID + cx
+      if (damageRef.current[index] < 0.5) fresh++
+      damageRef.current[index] = Math.min(1, damageRef.current[index] + 0.06)
+    }
+    const novelty = fresh / samples
+    const increment = (step / SCRATCH_TRAVEL_PX) * (0.35 + 0.65 * novelty)
 
     const before = machine.getProgress().breakWax
-    machine.updateGesture('breakWax', before + step / SCRATCH_TRAVEL_PX)
+    machine.updateGesture('breakWax', before + increment)
 
-    // Das Wachs gibt hörbar in Stufen nach: Haarriss, Verzweigung, Bruch.
+    // The wax wears exactly where the finger went.
+    const width = 6.5 + Math.random() * 2.5
+    addScratchSegment(x0, y0, x1, y1, width)
+    if (!reducedMotion && Math.random() < 0.45) {
+      spawnCrumbs(crumbLayerRef.current, x1, y1, 1)
+    }
+
+    // The wax gives in stages: hairline, branching, break.
     const after = machine.getProgress().breakWax
     const stage = after >= 2 / 3 ? 2 : after >= 1 / 3 ? 1 : 0
     if (stage > scratchStageRef.current && after < 1) {
@@ -277,6 +434,36 @@ export function TimeKeyRitual({
     }
   }
 
+  // Falling wax shards: imperative WAAPI so the break costs no React render.
+  const shardsRef = useRef<SVGGElement | null>(null)
+  const sealBrokenRef = useRef(false)
+  const sealBrokenNow = mode === 'unlock' && progress.breakWax >= 1
+  useEffect(() => {
+    if (!sealBrokenNow) {
+      sealBrokenRef.current = false
+      return
+    }
+    if (sealBrokenRef.current) return
+    sealBrokenRef.current = true
+    const group = shardsRef.current
+    if (!group) return
+    const shards = Array.from(group.querySelectorAll<SVGGElement>('[data-shard]'))
+    shards.forEach((shard, index) => {
+      const dx = (index % 2 === 0 ? -1 : 1) * (10 + Math.random() * 26)
+      const dy = 34 + Math.random() * 54
+      const rot = (index % 2 === 0 ? -1 : 1) * (18 + Math.random() * 46)
+      shard.animate(
+        [
+          { transform: 'translate(0,0) rotate(0deg)', opacity: 1 },
+          { transform: `translate(${dx}px, ${dy}px) rotate(${rot}deg)`, opacity: 0 },
+        ],
+        reducedMotion
+          ? { duration: 180, easing: 'ease-out', fill: 'forwards' }
+          : { duration: 560 + Math.random() * 260, easing: 'cubic-bezier(.5,0,.95,.45)', fill: 'forwards' },
+      )
+    })
+  }, [sealBrokenNow, reducedMotion])
+
   // ── Derived visual values (view = pure function of machine progress) ───
   const sealDate = useMemo(() => formatSealDate(deliveryDate, locale), [deliveryDate, locale])
 
@@ -287,19 +474,19 @@ export function TimeKeyRitual({
   const scratch = progress.breakWax
   const sealBroken = mode === 'unlock' && scratch >= 1
 
-  // Flap: hinges around its top fold edge and opens TOWARD the viewer.
-  // 0° = closed flat over the pocket; +OPEN_FLAP_ANGLE = fully open, leaning
-  // toward the camera. The angle is deliberately kept below 90° so the flap
-  // tip never rotates *past* the hinge — beyond 90° (in either direction) the
-  // tip projects above the top edge and reads as a detached triangle floating
-  // over the envelope. Staying under 90° keeps the fold line the topmost point
-  // at all times, so the flap always looks physically attached.
-  const OPEN_FLAP_ANGLE = 78
-  const flapAngle = OPEN_FLAP_ANGLE * (1 - closeProgress)
-  // The flap stays in front of the pocket for the whole arc and never crosses
-  // edge-on, so there is no stacking swap and no artifact to fade over.
-  // Closing deepens the flap's cast shadow; open it barely floats.
-  const flapShadow = `drop-shadow(0 ${3 + closeProgress * 9}px ${5 + closeProgress * 9}px rgba(40,26,10,${(0.12 + closeProgress * 0.22).toFixed(3)}))`
+  // Flap: hinges at the top fold, lifts toward the camera, then folds over
+  // the top edge and hangs behind the envelope (inner face toward us).
+  const flapTravel = mode === 'seal' ? 1 - progress.close : progress.open
+  const flapAngle = FLAP_MAX_ANGLE * flapTravel
+  const flapBend = Math.sin(flapTravel * Math.PI) * 8
+  const flapFront = flapAngle < 90
+  const frontAngle = Math.min(flapAngle, 90)
+  const backAngle = Math.max(flapAngle, 90)
+  // Opening the flap lays it flat behind the envelope; closing drops it
+  // onto the pocket. The cast shadow follows the face.
+  const flapShadow = `drop-shadow(0 ${3 + (1 - flapTravel) * 9}px ${5 + (1 - flapTravel) * 9}px rgba(40,26,10,${(0.12 + (1 - flapTravel) * 0.22).toFixed(3)}))`
+  // The envelope tips back a hair while the flap is being pulled open.
+  const tilt = reducedMotion ? 0 : Math.sin(flapTravel * Math.PI) * 1.6
 
   // Paper: slides between "held above the envelope" (negative translate,
   // rising out of the opening) and "resting inside" (0). Units are % of the
@@ -378,7 +565,7 @@ export function TimeKeyRitual({
             <p className="mb-1 text-[10px] uppercase tracking-[0.16em] sm:mb-2 sm:text-xs" style={{ color: 'var(--ritual-text-muted)' }}>{t('ritualSealEyebrow')}</p>
             <h2 id="ritual-headline" className="text-2xl font-semibold leading-[1.02] sm:text-5xl">{headline}</h2>
           </div>
-          <div className="shrink-0 rounded-full px-3 py-1.5 text-center font-serif text-[11px] font-semibold leading-tight shadow-md sm:px-4 sm:py-2 sm:text-sm" style={{ backgroundColor: 'rgba(244, 234, 215, 0.08)', color: 'rgba(244, 234, 215, 0.8)' }}>
+          <div data-testid="seal-date-chip" className="shrink-0 rounded-full px-3 py-1.5 text-center font-serif text-[11px] font-semibold leading-tight shadow-md sm:px-4 sm:py-2 sm:text-sm" style={{ backgroundColor: 'rgba(244, 234, 215, 0.08)', color: 'rgba(244, 234, 215, 0.8)' }}>
             {sealDate}
           </div>
         </header>
@@ -397,262 +584,337 @@ export function TimeKeyRitual({
             {/* Desk shadow */}
             <div className="absolute -bottom-[6%] left-[6%] h-[16%] w-[88%] rounded-[50%] bg-black/50 blur-2xl" />
 
-            {/* Back panel */}
-            <div
-              className="absolute inset-0 z-[1] rounded-[10px]"
-              style={{
-                background: 'linear-gradient(165deg, #d9c49c 0%, #c4ab7d 55%, #ab905f 100%)',
-                boxShadow: '0 24px 48px rgba(0,0,0,.45)',
-              }}
-            />
-
-            {/* Interior — visible through the opening while the flap is up */}
-            <div
-              className="absolute inset-x-[2%] top-[2%] z-[1] h-[42%] rounded-t-[8px]"
-              style={{ background: 'linear-gradient(180deg, #4a3a24 0%, #6b5638 60%, #8a7350 100%)' }}
-            />
-
-            {/* The letter paper */}
             <motion.div
-              className="absolute left-[9%] top-[7%] z-[3] h-[88%] w-[82%] rounded-[5px] px-[6%] pt-[5%] text-start"
-              style={{
-                background: 'linear-gradient(180deg, #fdf7ea 0%, #f4e9d2 100%)',
-                boxShadow: paperShadow,
-              }}
+              className="absolute inset-0"
               initial={false}
-              animate={{ y: `${paperTranslate}%` }}
+              animate={{ rotateX: -tilt, rotateZ: tilt * 0.22 }}
               transition={dragging ? { duration: 0 } : settle}
             >
-              <p className="mb-[5%] truncate font-serif text-[clamp(13px,3.2cqw,19px)] italic" style={{ color: '#4a3428' }}>
-                {t('ritualLetterGreeting')}
-              </p>
-              {[92, 78, 86, 64].map((w, i) => (
-                <div
-                  key={i}
-                  className="mb-[4.5%] h-[3px] rounded-full"
-                  style={{ width: `${w}%`, backgroundColor: 'rgba(93,72,44,.22)' }}
-                />
-              ))}
-            </motion.div>
-
-            {/* Front pocket — one coherent surface with a soft center seam */}
-            <div
-              className="absolute inset-0 z-[10] rounded-[10px] [clip-path:polygon(0_0,50%_56%,0_100%)]"
-              style={{ background: 'linear-gradient(100deg, #ecdcba 0%, #d9c396 60%, #cbb17e 100%)' }}
-            />
-            <div
-              className="absolute inset-0 z-[10] rounded-[10px] [clip-path:polygon(100%_0,50%_56%,100%_100%)]"
-              style={{ background: 'linear-gradient(260deg, #ecdcba 0%, #d9c396 60%, #cbb17e 100%)' }}
-            />
-            <div
-              className="absolute inset-0 z-[11] rounded-[10px] [clip-path:polygon(0_100%,50%_52%,100%_100%)]"
-              style={{
-                background: 'linear-gradient(180deg, #e6d4ad 0%, #d3bd8d 55%, #c1a672 100%)',
-                filter: 'drop-shadow(0 -2px 3px rgba(74,52,30,.18))',
-              }}
-            />
-
-            {/* Flap — hinges at the top fold, opens toward the viewer */}
-            <motion.div
-              data-testid="wax-stage"
-              className="pointer-events-none absolute inset-0"
-              style={{
-                // Always in front of the pocket (z-10/11) yet under the wax
-                // seal (z-30) — the flap leans toward the camera as it opens.
-                zIndex: 20,
-                transformOrigin: '50% 0%',
-                transformStyle: 'preserve-3d',
-              }}
-              initial={false}
-              animate={{ rotateX: flapAngle }}
-              transition={dragging ? { duration: 0 } : { rotateX: settle }}
-            >
-              {/* A single flap face. Because the arc never passes edge-on, the
-                  same outer surface is visible the whole time — no material or
-                  stacking swap, so nothing can pop or detach mid-motion. */}
+              {/* Back panel */}
               <div
-                className="absolute inset-0 rounded-t-[10px] [clip-path:polygon(0_0,100%_0,50%_58%)]"
+                className="absolute inset-0 z-[1] rounded-[10px]"
                 style={{
-                  background: 'linear-gradient(180deg, #f2e3c2 0%, #e0cba0 45%, #cdb27f 100%)',
-                  boxShadow: 'inset 0 2px 3px rgba(255,255,255,.35)',
-                  filter: flapShadow,
+                  background: 'linear-gradient(165deg, #d9c49c 0%, #c4ab7d 55%, #ab905f 100%)',
+                  boxShadow: '0 24px 48px rgba(0,0,0,.45)',
                 }}
               />
-            </motion.div>
 
-            {/* Fold-line shadow that deepens as the flap closes */}
-            <div
-              className="pointer-events-none absolute inset-x-0 top-0 z-[21] h-[7%] rounded-t-[10px]"
-              style={{
-                background: 'linear-gradient(180deg, rgba(60,40,16,.30), transparent)',
-                opacity: closeProgress,
-              }}
-            />
+              {/* Interior — the dark slot visible through the opening */}
+              <div
+                className="absolute inset-x-[2%] top-[1.5%] z-[1] h-[38%] rounded-t-[8px]"
+                style={{
+                  background: 'linear-gradient(180deg, #33260f 0%, #52401f 55%, #6b5638 100%)',
+                  boxShadow: 'inset 0 10px 18px rgba(0,0,0,.55)',
+                }}
+              />
 
-            {/* Wax seal — sits on the flap tip */}
-            <motion.div
-              data-testid="date-wax-seal"
-              className="pointer-events-none absolute left-1/2 top-[56%] z-[30] aspect-square w-[24%]"
-              initial={false}
-              animate={{
-                // Centering lives here: framer owns the transform, so Tailwind's
-                // -translate-x/y-1/2 classes would be silently overwritten.
-                x: '-50%',
-                y: '-50%',
-                opacity: mode === 'unlock' && !sealBroken ? Math.max(0.3, 1 - scratch * 0.55) : sealVisibleTarget,
-                scale: mode === 'seal'
-                  ? (stamped ? (reducedMotion ? 1 : [0.4, 1.16, 0.94, 1]) : 0.4)
-                  : 1,
-              }}
-              transition={mode === 'seal'
-                ? (reducedMotion ? { duration: REDUCED_DURATION } : { duration: 0.55, ease: 'easeOut' })
-                : { duration: reducedMotion ? REDUCED_DURATION : 0.45 }}
-            >
-              {/* Round shadow as its own layer — attached to the halves it
-                  would be clipped into a square by their clip-paths. */}
-              {!sealBroken && (
-                <div className="absolute inset-[4%] translate-y-[10%] rounded-full bg-black/45 blur-md" />
-              )}
+              {/* The letter paper */}
+              <motion.div
+                className="absolute left-[9%] top-[7%] z-[3] h-[88%] w-[82%] rounded-[5px] px-[6%] pt-[5%] text-start"
+                style={{
+                  background: 'linear-gradient(180deg, #fdf7ea 0%, #f4e9d2 100%)',
+                  boxShadow: paperShadow,
+                }}
+                initial={false}
+                animate={{ y: `${paperTranslate}%` }}
+                transition={dragging ? { duration: 0 } : settle}
+              >
+                <p className="mb-[5%] truncate font-serif text-[clamp(13px,3.2cqw,19px)] italic" style={{ color: '#4a3428' }}>
+                  {t('ritualLetterGreeting')}
+                </p>
+                {[92, 78, 86, 64].map((w, i) => (
+                  <div
+                    key={i}
+                    className="mb-[4.5%] h-[3px] rounded-full"
+                    style={{ width: `${w}%`, backgroundColor: 'rgba(93,72,44,.22)' }}
+                  />
+                ))}
+              </motion.div>
 
-              {/* Seal mode never breaks — render one solid seal. Unlock mode
-                  renders two slightly overlapping halves so the broken seal
-                  can fall apart without showing a seam while intact. */}
-              {(mode === 'seal' ? [null] : [0, 1]).map((half) => (
+              {/* Front pocket — one coherent surface with a soft center seam */}
+              <div
+                className="absolute inset-0 z-[10] rounded-[10px] [clip-path:polygon(0_0,50%_56%,0_100%)]"
+                style={{ background: 'linear-gradient(100deg, #ecdcba 0%, #d9c396 60%, #cbb17e 100%)' }}
+              />
+              <div
+                className="absolute inset-0 z-[10] rounded-[10px] [clip-path:polygon(100%_0,50%_56%,100%_100%)]"
+                style={{ background: 'linear-gradient(260deg, #ecdcba 0%, #d9c396 60%, #cbb17e 100%)' }}
+              />
+              <div
+                className="absolute inset-0 z-[11] rounded-[10px] [clip-path:polygon(0_100%,50%_52%,100%_100%)]"
+                style={{
+                  background: 'linear-gradient(180deg, #e6d4ad 0%, #d3bd8d 55%, #c1a672 100%)',
+                  filter: 'drop-shadow(0 -2px 3px rgba(74,52,30,.18))',
+                }}
+              />
+
+              {/* Flap folded back behind the envelope (inner face toward us).
+                  Starts exactly edge-on (90°) and hangs up/back from there.
+                  The perspective lives on a plain wrapper so the layers stay
+                  in z-index order instead of being re-sorted by a 3D context. */}
+              <div className="pointer-events-none absolute inset-0 z-0" style={{ perspective: '1200px' }}>
                 <motion.div
-                  key={half ?? 'whole'}
                   className="absolute inset-0"
-                  style={half === null ? undefined : {
-                    clipPath: half === 0
-                      ? 'polygon(0 0, 57% 0, 45% 100%, 0 100%)'
-                      : 'polygon(55% 0, 100% 0, 100% 100%, 43% 100%)',
+                  style={{
+                    transformOrigin: '50% 0%',
+                    filter: flapShadow,
                   }}
                   initial={false}
-                  animate={half !== null && sealBroken
-                    ? { x: half === 0 ? '-38%' : '38%', y: '24%', rotate: half === 0 ? -24 : 20, opacity: 0 }
-                    : { x: 0, y: 0, rotate: 0, opacity: 1 }}
-                  transition={{ duration: reducedMotion ? REDUCED_DURATION : 0.45, ease: 'easeIn' }}
+                  animate={{ rotateX: -backAngle }}
+                  transition={dragging ? { duration: 0 } : { rotateX: settle }}
                 >
-                  <div
-                    className="grid h-full w-full place-items-center text-center font-serif font-bold leading-tight"
-                    style={{
-                      color: '#f7e2d4',
-                      fontSize: 'clamp(10px, 2.4cqw, 15px)',
-                      background: 'radial-gradient(circle at 35% 22%, rgba(255,225,210,.55), transparent 20%), radial-gradient(circle at 68% 78%, rgba(20,0,3,.55), transparent 32%), radial-gradient(circle at 50% 50%, #c23440 0%, #9c1e2c 38%, #75121e 68%, #470a12 88%, #2a050a 100%)',
-                      boxShadow: 'inset 4px 6px 10px rgba(255,210,195,.28), inset -8px -10px 14px rgba(15,0,2,.55)',
-                      borderRadius: '46% 54% 50% 50% / 52% 46% 54% 48%',
-                    }}
-                  >
-                    <span className="pointer-events-none absolute inset-[9%] rounded-full border-2 border-[#ffdccd]/30" />
-                    <span className="pointer-events-none absolute inset-[20%] rounded-full border border-[#ffd2c2]/35" />
-                    <span className="relative z-[2]">{sealDate}</span>
+                  <FlapFace inner bend={flapBend} />
+                </motion.div>
+              </div>
+
+              {/* Flap in front while it lifts toward the camera (0° → 90°). */}
+              <div className="pointer-events-none absolute inset-0 z-[20]" style={{ perspective: '1200px' }}>
+                <motion.div
+                  data-testid="wax-stage"
+                  className="absolute inset-0"
+                  style={{ transformOrigin: '50% 0%' }}
+                  initial={false}
+                  animate={{ rotateX: -frontAngle }}
+                  transition={dragging ? { duration: 0 } : { rotateX: settle }}
+                >
+                  <div className="h-full w-full" style={{ filter: flapShadow, backfaceVisibility: 'hidden' }}>
+                    <FlapFace inner={false} bend={flapBend} />
                   </div>
                 </motion.div>
-              ))}
+              </div>
 
-              {/* Cracks that grow while scratching */}
-              {mode === 'unlock' && !sealBroken && (
-                <>
-                  <span
-                    className="absolute left-[16%] top-[48%] h-[3px] w-[68%] rounded-full bg-[#ffd9cb]/80"
-                    style={{ transform: `rotate(${isRtl ? 17 : -17}deg) scaleX(${scratch})`, transformOrigin: isRtl ? 'right center' : 'left center' }}
-                  />
-                  <span
-                    className="absolute left-[30%] top-[28%] h-[2px] w-[46%] rounded-full bg-[#ffd9cb]/60"
-                    style={{ transform: `rotate(${isRtl ? -41 : 41}deg) scaleX(${Math.max(0, scratch - 0.3) / 0.7})`, transformOrigin: isRtl ? 'right center' : 'left center' }}
-                  />
-                  <span
-                    className="absolute left-[22%] top-[66%] h-[2px] w-[40%] rounded-full bg-[#ffd9cb]/50"
-                    style={{ transform: `rotate(${isRtl ? -9 : 9}deg) scaleX(${Math.max(0, scratch - 0.55) / 0.45})`, transformOrigin: isRtl ? 'right center' : 'left center' }}
-                  />
-                </>
-              )}
-            </motion.div>
-
-            {/* Brass stamp — hovers, descends, presses, lifts away */}
-            <AnimatePresence>
-              {stampReady && (
-                <motion.div
-                  key="stamp-tool"
-                  className="pointer-events-none absolute left-1/2 top-[56%] z-[35] w-[19%]"
-                  initial={{ x: '-50%', y: '-150%', opacity: 0 }}
-                  animate={{ x: '-50%', y: reducedMotion ? '-120%' : ['-128%', '-118%', '-128%'], opacity: 1 }}
-                  exit={{ x: '-50%', y: '-58%', scaleY: [1, 0.9, 1], opacity: [1, 1, 0], transition: { duration: reducedMotion ? REDUCED_DURATION : 0.5, times: [0, 0.35, 1], ease: 'easeIn' } }}
-                  transition={reducedMotion
-                    ? { duration: REDUCED_DURATION }
-                    : {
-                        y: { duration: 1.6, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' },
-                        opacity: { duration: 0.35 },
-                      }}
-                >
-                  {/* Handle */}
-                  <div className="mx-auto h-[58px] w-[22%] rounded-t-full rounded-b-[24%] sm:h-[72px]"
-                    style={{ background: 'linear-gradient(90deg, #3e2a16 0%, #7a5731 30%, #a67c46 50%, #7a5731 72%, #35230f 100%)', boxShadow: '0 2px 4px rgba(0,0,0,.4)' }}
-                  />
-                  {/* Neck */}
-                  <div className="mx-auto h-[8px] w-[34%]"
-                    style={{ background: 'linear-gradient(90deg, #6e4d22 0%, #c99b52 50%, #5d3f1a 100%)' }}
-                  />
-                  {/* Die */}
-                  <div className="mx-auto aspect-[2/0.62] w-full rounded-[50%]"
-                    style={{
-                      background: 'radial-gradient(ellipse at 50% 28%, #ecc478 0%, #c99b52 45%, #8e6428 80%, #6b4a1c 100%)',
-                      boxShadow: '0 8px 14px rgba(0,0,0,.45), inset 0 -3px 6px rgba(60,38,10,.5), inset 0 2px 3px rgba(255,235,190,.5)',
-                    }}
-                  />
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {/* Stamp target — a quiet dashed hint on the flap tip */}
-            {stampReady && (
-              <button
-                type="button"
-                data-testid="stamp-target"
-                aria-label={t('ritualStampAria')}
-                onClick={() => machine.tapAdvance()}
-                className="absolute left-1/2 top-[56%] z-[45] aspect-square w-[30%] -translate-x-1/2 -translate-y-1/2 rounded-full transition-transform active:scale-95"
-                style={{ border: '2px dashed rgba(190,60,70,.5)', background: 'rgba(150,30,42,.08)' }}
-              />
-            )}
-
-            {/* Wax scratch target */}
-            {mode === 'unlock' && phase === 'breakWax' && (
-              <button
-                type="button"
-                data-testid="wax-break-target"
-                aria-label={t('ritualBreakWaxAria')}
-                className="absolute left-1/2 top-[56%] z-[45] aspect-square w-[36%] -translate-x-1/2 -translate-y-1/2 rounded-full"
-                onPointerDown={onWaxPointerDown}
-                onPointerMove={onWaxPointerMove}
-                onPointerUp={onWaxPointerUp}
-                onPointerCancel={onWaxPointerUp}
-                onClick={(event) => {
-                  // Keyboard activation (Enter/Space) reports detail 0; pointer
-                  // taps already went through the pointer handlers above.
-                  if (event.detail !== 0) return
-                  if (reducedMotion) machine.accessibleAdvance()
-                  else machine.tapAdvance()
+              {/* Fold-line shadow that deepens as the flap closes */}
+              <div
+                className="pointer-events-none absolute inset-x-0 top-0 z-[21] h-[7%] rounded-t-[10px]"
+                style={{
+                  background: 'linear-gradient(180deg, rgba(60,40,16,.30), transparent)',
+                  opacity: 1 - flapTravel,
                 }}
-              >
-                <span
-                  className="absolute left-1/2 top-1/2 h-1.5 w-[55%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#f8eadc]/50 shadow-[0_0_14px_rgba(255,226,215,.35)]"
-                  style={{
-                    transform: `translate(-50%,-50%) rotate(${isRtl ? 26 - scratch * 50 : -26 + scratch * 50}deg)`,
-                    opacity: 0.3 + scratch * 0.5,
-                  }}
-                />
-              </button>
-            )}
+              />
 
-            {/* Drag surface for insert / close / open / pull */}
-            <div
-              data-testid="key-stage"
-              className={`absolute left-0 top-[-46%] z-[40] h-[160%] w-full ${dragLayerActive ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none'}`}
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              onPointerCancel={onPointerUp}
-            />
+              {/* Wax seal — sits on the flap tip */}
+              <motion.div
+                ref={sealRef}
+                data-testid="date-wax-seal"
+                className="absolute left-1/2 top-[56%] z-[30] aspect-square w-[24%] -translate-x-1/2 -translate-y-1/2"
+                initial={false}
+                animate={{
+                  // Centering lives here: framer owns the transform, so Tailwind's
+                  // -translate-x/y-1/2 classes would be silently overwritten.
+                  x: '-50%',
+                  y: '-50%',
+                  opacity: mode === 'seal' ? sealVisibleTarget : 1,
+                  scale: mode === 'seal'
+                    ? (stamped ? (reducedMotion ? 1 : [0.4, 1.16, 0.94, 1]) : 0.4)
+                    : 1,
+                }}
+                transition={mode === 'seal'
+                  ? (reducedMotion ? { duration: REDUCED_DURATION } : { duration: 0.55, ease: 'easeOut' })
+                  : { duration: reducedMotion ? REDUCED_DURATION : 0.3 }}
+              >
+                <div ref={crumbLayerRef} className="pointer-events-none absolute inset-0 z-[2]" />
+
+                {/* The wax itself, masked by the scratch path. */}
+                <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full overflow-visible" style={{ filter: 'drop-shadow(0 3px 3px rgba(0,0,0,.45))' }} aria-hidden="true">
+                  <defs>
+                    <radialGradient id="waxBase" cx="0.35" cy="0.22" r="0.9">
+                      <stop offset="0" stopColor="#d5485a" />
+                      <stop offset="0.35" stopColor="#b32a3a" />
+                      <stop offset="0.68" stopColor="#8c1826" />
+                      <stop offset="0.9" stopColor="#5c0d16" />
+                      <stop offset="1" stopColor="#3a060c" />
+                    </radialGradient>
+                    <radialGradient id="waxGloss" cx="0.32" cy="0.2" r="0.5">
+                      <stop offset="0" stopColor="#ffe2d6" stopOpacity="0.75" />
+                      <stop offset="0.55" stopColor="#ffd0c2" stopOpacity="0.18" />
+                      <stop offset="1" stopColor="#ffd0c2" stopOpacity="0" />
+                    </radialGradient>
+                    <radialGradient id="waxDepth" cx="0.7" cy="0.85" r="0.7">
+                      <stop offset="0" stopColor="#1c0205" stopOpacity="0.6" />
+                      <stop offset="1" stopColor="#1c0205" stopOpacity="0" />
+                    </radialGradient>
+                    <pattern id="waxGrain" width="3.2" height="3.2" patternUnits="userSpaceOnUse">
+                      <circle cx="0.8" cy="0.9" r="0.38" fill="#ffe6da" fillOpacity="0.4" />
+                      <circle cx="2.4" cy="2.3" r="0.3" fill="#2a0207" fillOpacity="0.5" />
+                    </pattern>
+                    <mask id="waxScratchMask" maskUnits="userSpaceOnUse" x="-30" y="-30" width="160" height="160">
+                      <rect x="-30" y="-30" width="160" height="160" fill="#fff" />
+                      <path ref={scratchPathRef} fill="none" stroke="#000" strokeLinecap="round" strokeLinejoin="round" strokeWidth="10" />
+                    </mask>
+                    <clipPath id="waxBlobClip">
+                      <path d={WAX_BLOB} />
+                    </clipPath>
+                    <clipPath id="waxShardA"><path d={`M-10 110 ${[...WAX_SEAM_A].reverse().map(([x, y]) => `L${x} ${y}`).join(' ')} L-10 -10 Z`} /></clipPath>
+                    <clipPath id="waxShardB"><path d={`${polylinePath(WAX_SEAM_A)} L110 110 ${[...WAX_SEAM_B].reverse().map(([x, y]) => `L${x} ${y}`).join(' ')} L-10 -10 Z`} /></clipPath>
+                    <clipPath id="waxShardC"><path d={`M110 -10 ${WAX_SEAM_B.map(([x, y]) => `L${x} ${y}`).join(' ')} L110 110 Z`} /></clipPath>
+                  </defs>
+
+                  <g opacity={sealBroken ? 0 : 1}>
+                  <g id="waxBody" mask="url(#waxScratchMask)">
+                    {/* Worn rim around the scratch: wax that is crushed, not gone. */}
+                    <path ref={wearPathRef} fill="none" stroke="#5a0a12" strokeOpacity="0.35" strokeLinecap="round" strokeLinejoin="round" strokeWidth="14" clipPath="url(#waxBlobClip)" />
+                    <g clipPath="url(#waxBlobClip)">
+                      <path d={WAX_BLOB} fill="url(#waxBase)" />
+                      <path d={WAX_BLOB} fill="url(#waxDepth)" />
+                      <ellipse cx="38" cy="24" rx="26" ry="16" fill="url(#waxGloss)" opacity={1 - scratch * 0.85} />
+                      <ellipse cx="64" cy="74" rx="24" ry="18" fill="#1c0205" opacity="0.18" />
+                      {/* The die's ring impression */}
+                      <ellipse cx="50" cy="50" rx="32" ry="32" fill="none" stroke="#ffd9cb" strokeOpacity={0.24 - scratch * 0.12} strokeWidth="1.4" />
+                      <ellipse cx="50" cy="50" rx="22" ry="22" fill="none" stroke="#ffd2c2" strokeOpacity={0.3 - scratch * 0.16} strokeWidth="0.8" />
+
+                      {/* Roughened surface as the wax is worn: grain rises. */}
+                      <path d={WAX_BLOB} fill="url(#waxGrain)" opacity={0.06 + scratch * 0.5} />
+
+                      {/* The seams give while the wax is rubbed away: they are
+                          exactly the lines the seal later breaks along. */}
+                      {[
+                        { points: WAX_SEAM_A, threshold: 0.25 },
+                        { points: WAX_SEAM_B, threshold: 0.55 },
+                      ].map((seam, index) => {
+                        const length = polylineLength(seam.points)
+                        const extension = Math.max(0, Math.min(1, (scratch - seam.threshold) / (1 - seam.threshold)))
+                        const d = polylinePath(seam.points)
+                        return (
+                          <g key={index} opacity={extension > 0 ? 1 : 0}>
+                            <path
+                              d={d}
+                              fill="none"
+                              stroke="#3d060c"
+                              strokeWidth="1.6"
+                              strokeLinecap="round"
+                              strokeDasharray={length}
+                              strokeDashoffset={length * (1 - extension)}
+                            />
+                            <path
+                              d={d}
+                              fill="none"
+                              stroke="#ffd9cb"
+                              strokeOpacity="0.5"
+                              strokeWidth="0.6"
+                              strokeLinecap="round"
+                              strokeDasharray={length}
+                              strokeDashoffset={length * (1 - extension) - 1}
+                            />
+                          </g>
+                        )
+                      })}
+
+                      <text
+                        x="50"
+                        y="54.5"
+                        textAnchor="middle"
+                        fontSize="12.5"
+                        fontWeight="700"
+                        fontFamily="Georgia, 'Times New Roman', serif"
+                        fill="#f7e2d4"
+                        letterSpacing="0.4"
+                      >
+                        {sealDate}
+                      </text>
+                    </g>
+                  </g>
+                  </g>
+
+                  {/* Break: three irregular shards fall away with gravity.
+                      They only exist in the instant after the seal gives. */}
+                  {sealBroken && (
+                    <g ref={shardsRef} style={{ transformBox: 'view-box', transformOrigin: '50px 50px' }}>
+                      {['waxShardA', 'waxShardB', 'waxShardC'].map((clip) => (
+                        <g key={clip} data-shard style={{ transformBox: 'view-box', transformOrigin: '50px 50px' }}>
+                          <g clipPath={`url(#${clip})`}>
+                            <use href="#waxBody" />
+                          </g>
+                        </g>
+                      ))}
+                    </g>
+                  )}
+                </svg>
+              </motion.div>
+
+              {/* Brass stamp — hovers, descends, presses, lifts away */}
+              <AnimatePresence>
+                {stampReady && (
+                  <motion.div
+                    key="stamp-tool"
+                    className="pointer-events-none absolute left-1/2 top-[56%] z-[35] w-[19%]"
+                    initial={{ x: '-50%', y: '-150%', opacity: 0 }}
+                    animate={{ x: '-50%', y: reducedMotion ? '-120%' : ['-128%', '-118%', '-128%'], opacity: 1 }}
+                    exit={{ x: '-50%', y: '-58%', scaleY: [1, 0.9, 1], opacity: [1, 1, 0], transition: { duration: reducedMotion ? REDUCED_DURATION : 0.5, times: [0, 0.35, 1], ease: STRONG_EASE_OUT } }}
+                    transition={reducedMotion
+                      ? { duration: REDUCED_DURATION }
+                      : {
+                          y: { duration: 1.6, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' },
+                          opacity: { duration: 0.35 },
+                        }}
+                  >
+                    {/* Handle */}
+                    <div className="mx-auto h-[58px] w-[22%] rounded-t-full rounded-b-[24%] sm:h-[72px]"
+                      style={{ background: 'linear-gradient(90deg, #3e2a16 0%, #7a5731 30%, #a67c46 50%, #7a5731 72%, #35230f 100%)', boxShadow: '0 2px 4px rgba(0,0,0,.4)' }}
+                    />
+                    {/* Neck */}
+                    <div className="mx-auto h-[8px] w-[34%]"
+                      style={{ background: 'linear-gradient(90deg, #6e4d22 0%, #c99b52 50%, #5d3f1a 100%)' }}
+                    />
+                    {/* Die */}
+                    <div className="mx-auto aspect-[2/0.62] w-full rounded-[50%]"
+                      style={{
+                        background: 'radial-gradient(ellipse at 50% 28%, #ecc478 0%, #c99b52 45%, #8e6428 80%, #6b4a1c 100%)',
+                        boxShadow: '0 8px 14px rgba(0,0,0,.45), inset 0 -3px 6px rgba(60,38,10,.5), inset 0 2px 3px rgba(255,235,190,.5)',
+                      }}
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* Stamp target — a quiet dashed hint on the flap tip */}
+              {stampReady && (
+                <button
+                  type="button"
+                  data-testid="stamp-target"
+                  aria-label={t('ritualStampAria')}
+                  onClick={() => machine.tapAdvance()}
+                  className="absolute left-1/2 top-[56%] z-[45] aspect-square w-[30%] -translate-x-1/2 -translate-y-1/2 rounded-full transition-transform active:scale-95"
+                  style={{ border: '2px dashed rgba(190,60,70,.5)', background: 'rgba(150,30,42,.08)' }}
+                />
+              )}
+
+              {/* Wax scratch target */}
+              {mode === 'unlock' && phase === 'breakWax' && (
+                <button
+                  type="button"
+                  data-testid="wax-break-target"
+                  aria-label={t('ritualBreakWaxAria')}
+                  className="absolute left-1/2 top-[56%] z-[45] aspect-square w-[36%] -translate-x-1/2 -translate-y-1/2 rounded-full"
+                  onPointerDown={onWaxPointerDown}
+                  onPointerMove={onWaxPointerMove}
+                  onPointerUp={onWaxPointerUp}
+                  onPointerCancel={onWaxPointerUp}
+                  onClick={(event) => {
+                    // Keyboard activation (Enter/Space) reports detail 0; pointer
+                    // taps already went through the pointer handlers above.
+                    if (event.detail !== 0) return
+                    if (reducedMotion) machine.accessibleAdvance()
+                    else machine.tapAdvance()
+                  }}
+                >
+                  {/* A breathing ring: "rub here", without painting over the wax. */}
+                  <span
+                    className="absolute left-1/2 top-1/2 aspect-square w-[74%] -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full border border-[#f8eadc]/25"
+                    style={{ opacity: 0.45 + scratch * 0.45 }}
+                  />
+                </button>
+              )}
+
+              {/* Drag surface for insert / close / open / pull */}
+              <div
+                data-testid="key-stage"
+                className={`absolute left-0 top-[-46%] z-[40] h-[160%] w-full ${dragLayerActive ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none'}`}
+                onPointerDown={onPointerDown}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerUp}
+                onPointerCancel={onPointerUp}
+              />
+            </motion.div>
           </div>
         </div>
 
@@ -667,10 +929,11 @@ export function TimeKeyRitual({
             aria-valuenow={Math.round(machine.overallProgress * 100)}
           >
             <div
-              className="h-full rounded-full transition-[width] duration-200 ease-out"
+              className="h-full w-full rounded-full"
               style={{
-                backgroundImage: 'linear-gradient(to right, var(--ritual-progress-light), var(--ritual-progress-dark))',
-                width: `${machine.overallProgress * 100}%`,
+                backgroundImage: `linear-gradient(to ${isRtl ? 'left' : 'right'}, var(--ritual-progress-light), var(--ritual-progress-dark))`,
+                transformOrigin: isRtl ? 'right center' : 'left center',
+                transform: `scaleX(${machine.overallProgress})`,
               }}
             />
           </div>
@@ -686,7 +949,7 @@ export function TimeKeyRitual({
                 data-ritual-autofocus
                 onClick={() => machine.accessibleAdvance()}
                 disabled={busy}
-                className="rounded-full border border-[#f4ead7]/40 px-5 py-2 text-sm font-semibold text-[#f4ead7] transition hover:bg-[#f4ead7]/10 focus-visible:outline-[#f4ead7] disabled:opacity-40"
+                className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#f4ead7]/40 px-5 py-2 text-sm font-semibold text-[#f4ead7] transition-transform duration-150 active:scale-[0.97] [@media(hover:hover)]:hover:bg-[#f4ead7]/10 focus-visible:outline-[#f4ead7] disabled:opacity-40"
               >
                 {t('ritualContinue')}
               </button>
@@ -696,7 +959,7 @@ export function TimeKeyRitual({
                 type="button"
                 data-testid="ritual-skip"
                 onClick={() => machine.skip()}
-                className="rounded-full px-4 py-2 text-sm font-medium text-[#f4ead7]/60 underline-offset-4 transition hover:text-[#f4ead7] hover:underline focus-visible:outline-[#f4ead7]"
+                className="inline-flex min-h-11 items-center justify-center rounded-full px-4 py-2 text-sm font-medium text-[#f4ead7]/60 underline-offset-4 transition-transform duration-150 active:scale-[0.97] [@media(hover:hover)]:hover:text-[#f4ead7] [@media(hover:hover)]:hover:underline focus-visible:outline-[#f4ead7]"
               >
                 {t('ritualSkip')}
               </button>
@@ -705,8 +968,8 @@ export function TimeKeyRitual({
           {completed && (
             <motion.div
               className="grid h-16 w-16 place-items-center rounded-full border border-[#d4a574]/40 bg-[#d4a574]/10"
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
               transition={settle}
             >
               <Check className="h-8 w-8 text-[#e8bd5a]" />

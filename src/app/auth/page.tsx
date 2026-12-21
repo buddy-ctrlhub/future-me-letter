@@ -321,8 +321,8 @@ export default function AuthPage() {
                 <motion.div
                   id="auth-error"
                   role="alert"
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
                   className="p-4 rounded-xl border flex items-start gap-3"
                   style={{
                     background: 'rgba(220, 38, 38, 0.05)',
@@ -338,10 +338,6 @@ export default function AuthPage() {
               <Button type="submit" className="w-full mfm-pressable" loading={loading} size="lg">
                 {loading ? '...' : t('login')}
               </Button>
-
-              <p className="text-center text-xs leading-relaxed text-ink-muted">
-                <span className="italic">{t('authBadge')}</span>
-              </p>
             </form>
           ) : (
             <form onSubmit={handlePasswordLogin} noValidate className="space-y-5">
@@ -390,8 +386,8 @@ export default function AuthPage() {
                 <motion.div
                   id="auth-error"
                   role="alert"
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
                   className="p-4 rounded-xl border flex items-start gap-3"
                   style={{
                     background: 'rgba(220, 38, 38, 0.05)',
