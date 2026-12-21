@@ -689,8 +689,13 @@ export function TimeKeyRitual({
                 </motion.div>
               </div>
 
-              {/* Flap in front while it lifts toward the camera (0° → 90°). */}
-              <div className="pointer-events-none absolute inset-0 z-[20]" style={{ perspective: '1200px' }}>
+              {/* Flap in front while it lifts toward the camera (0° → 90°). At
+                  90° it is edge-on; past that the sliver would still paint a
+                  wavy strip with shadow over the letter, so hide it. */}
+              <div
+                className="pointer-events-none absolute inset-0 z-[20]"
+                style={{ perspective: '1200px', visibility: flapFront ? 'visible' : 'hidden' }}
+              >
                 <motion.div
                   data-testid="wax-stage"
                   className="absolute inset-0"
