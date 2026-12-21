@@ -35,7 +35,7 @@ const privacyCopy: Record<Locale, {
       },
       { title: 'Das Recht auf Vergessen', body: 'Du hältst den Schlüssel. Wenn du eine Zeitkapsel löschst, wird sie nicht nur verborgen, sondern entfernt.', note: 'Weg bedeutet weg.' },
       { title: 'Die Wächter der Technik', body: 'Wir nutzen moderne Schutzmechanismen, damit nur dein zukünftiges Ich den Moment wieder öffnen kann. Die Technik ist unser Schloss, aber dein Vertrauen ist unser Siegel.' },
-      { title: 'Der rechtliche Schleier', body: 'Auch Poesie muss sich an Gesetze halten. Wir verarbeiten deine Daten nur, um dir den Dienst bereitzustellen (Art. 6 Abs. 1 lit. b DSGVO). Die Website wird bei Vercel gehostet, Datenbank und Anmeldung laufen über Supabase (EU), und Zustell-E-Mails versendet Resend. Im Browser nutzen wir nur lokale Speicherung (localStorage) für deine Spracheinstellung und Sitzung – keine Cookies, keine Tracker, keine Analytics. Du hast das Recht auf Auskunft, Berichtigung, Löschung und Datenübertragbarkeit – schreib uns einfach.' },
+      { title: 'Der rechtliche Schleier', body: 'Auch Poesie muss sich an Gesetze halten. Wir verarbeiten deine Daten nur, um dir den Dienst bereitzustellen (Art. 6 Abs. 1 lit. b DSGVO). Die Website wird bei Vercel gehostet, Datenbank und Anmeldung laufen über Supabase (EU), und Zustell-E-Mails versendet Resend. Im Browser setzen wir technisch notwendige Cookies für die Anmeldung (Supabase) und localStorage für deine Spracheinstellung – keine Tracker, keine Analytics. Du hast das Recht auf Auskunft, Berichtigung, Löschung und Datenübertragbarkeit – schreib uns einfach.' },
     ],
   },
   en: {
@@ -57,7 +57,7 @@ const privacyCopy: Record<Locale, {
       },
       { title: 'The right to forget', body: 'You hold the key. When you delete a time capsule, it is not merely hidden, it is removed.', note: 'Gone means gone.' },
       { title: 'The technical guardians', body: 'We use modern protection so only your future self can reopen the moment. Technology is our lock, but your trust is our seal.' },
-      { title: 'The legal veil', body: 'Even poetry must follow the law. We process your data only to provide this service (Art. 6 para. 1 lit. b GDPR). The website is hosted on Vercel, database and sign-in run on Supabase (EU), and delivery emails are sent via Resend. In your browser we only use local storage (localStorage) for your language preference and session – no cookies, no trackers, no analytics. You have the right to access, rectification, deletion and data portability – just write us.' },
+      { title: 'The legal veil', body: 'Even poetry must follow the law. We process your data only to provide this service (Art. 6 para. 1 lit. b GDPR). The website is hosted on Vercel, database and sign-in run on Supabase (EU), and delivery emails are sent via Resend. In your browser we use technically necessary sign-in cookies (Supabase) and localStorage for your language preference – no trackers, no analytics. You have the right to access, rectification, deletion and data portability – just write us.' },
     ],
   },
   ar: {
@@ -79,7 +79,7 @@ const privacyCopy: Record<Locale, {
       },
       { title: 'حق النسيان', body: 'أنت تحمل المفتاح. عندما تحذف كبسولة زمنية، لا نخفيها فقط، بل نزيلها.', note: 'الذهاب يعني الذهاب.' },
       { title: 'حراس التقنية', body: 'نستخدم حماية حديثة حتى تتمكن نسختك المستقبلية فقط من فتح اللحظة. التقنية هي القفل، وثقتك هي الختم.' },
-      { title: 'الحجاب القانوني', body: 'حتى الشعر يجب أن يتبع القانون. نعالج بياناتك فقط لتقديم هذه الخدمة (المادة 6 الفقرة 1 lit. b من اللائحة العامة لحماية البيانات). يُستضاف الموقع على Vercel، وتعمل قاعدة البيانات وتسجيل الدخول عبر Supabase (الاتحاد الأوروبي)، وتُرسل رسائل التسليم عبر Resend. في متصفحك نستخدم التخزين المحلي (localStorage) فقط لتفضيل اللغة والجلسة – لا ملفات تعريف ارتباط ولا أدوات تتبع ولا تحليلات. لديك الحق في الوصول والتصحيح والحذف وإمكانية نقل البيانات – فقط اكتب لنا.' },
+      { title: 'الحجاب القانوني', body: 'حتى الشعر يجب أن يتبع القانون. نعالج بياناتك فقط لتقديم هذه الخدمة (المادة 6 الفقرة 1 lit. b من اللائحة العامة لحماية البيانات). يُستضاف الموقع على Vercel، وتعمل قاعدة البيانات وتسجيل الدخول عبر Supabase (الاتحاد الأوروبي)، وتُرسل رسائل التسليم عبر Resend. في متصفحك نستخدم ملفات تعريف ارتباط ضرورية تقنياً لتسجيل الدخول (Supabase) والتخزين المحلي لتفضيل اللغة – لا أدوات تتبع ولا تحليلات. لديك الحق في الوصول والتصحيح والحذف وإمكانية نقل البيانات – فقط اكتب لنا.' },
     ],
   },
 }

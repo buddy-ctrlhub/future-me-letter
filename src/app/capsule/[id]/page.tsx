@@ -11,13 +11,65 @@ import { createClient } from '@/lib/supabase/client'
 import { Capsule } from '@/lib/types'
 import { Button } from '@/components/ui/Button'
 import { formatDate, getCountdownText } from '@/lib/utils'
-import { ArrowLeft, Calendar, Send, Lock, KeyRound, Shield } from 'lucide-react'
+import { ArrowLeft, Calendar, Eye, Send, Lock, KeyRound, Shield } from 'lucide-react'
 import { TimeKeyRitual } from '@/components/ritual/TimeKeyRitual'
 import { DustParticles } from '@/components/DustParticles'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { useHybridParallax } from '@/lib/parallax'
 
 import { useI18n } from '@/lib/i18n'
+
+// Media lives in the private capsule-media bucket as an object path
+// (<uid>/<capsuleId>/file). Sign it on read; older letters may still store
+// a full public URL, which is used as-is.
+function useMediaUrl(value: string) {
+  const [url, setUrl] = useState(value.startsWith('http') ? value : '')
+  const supabase = createClient()
+
+  useEffect(() => {
+    if (value.startsWith('http')) {
+      setUrl(value)
+      return
+    }
+    let active = true
+    // 1h is enough for one visit; every page load signs again.
+    supabase.storage
+      .from('capsule-media')
+      .createSignedUrl(value, 60 * 60)
+      .then((result: { data?: { signedUrl?: string } | null }) => {
+        const signedUrl = result?.data?.signedUrl
+        if (active && signedUrl) setUrl(signedUrl)
+      })
+    return () => {
+      active = false
+    }
+  }, [supabase, value])
+
+  return url
+}
+
+function LetterImage({ value, alt }: { value: string; alt: string }) {
+  const src = useMediaUrl(value)
+  if (!src) return null
+  return (
+    <img
+      src={src}
+      alt={alt}
+      className="rounded-xl w-full h-48 object-cover"
+      style={{ border: '1px solid rgba(28, 25, 23, 0.1)' }}
+    />
+  )
+}
+
+function LetterAudio({ value }: { value: string }) {
+  const src = useMediaUrl(value)
+  if (!src) return null
+  return (
+    <audio controls className="w-full" style={{ accentColor: '#5A1E24' }}>
+      <source src={src} type="audio/webm" />
+    </audio>
+  )
+}
 
 export default function CapsuleViewPage() {
   const params = useParams()
@@ -319,7 +371,7 @@ export default function CapsuleViewPage() {
                         animate={{ opacity: 1 }}
                         transition={{ delay: 0.3, duration: 1 }}
                         className="text-2xl md:text-3xl font-bold mb-8"
-                        style={{ color: '#1C1917', fontFamily: "'Cormorant Garamond', Georgia, serif" }}
+                        style={{ color: '#1C1917', fontFamily: "'Cormorant Garamond', Georgia, serif", overflowWrap: 'anywhere' }}
                       >
                         {capsule.title}
                       </motion.h1>
@@ -331,7 +383,7 @@ export default function CapsuleViewPage() {
                       animate={{ opacity: 1 }}
                       transition={{ delay: 0.6, duration: 1.2 }}
                       className="mfm-print-letter-content whitespace-pre-wrap text-lg leading-8"
-                      style={{ color: '#1C1917', fontFamily: "'Courier Prime', 'Courier New', monospace" }}
+                      style={{ color: '#1C1917', fontFamily: "'Courier Prime', 'Courier New', monospace", overflowWrap: 'anywhere' }}
                     >
                       {capsule.content}
                     </motion.div>
@@ -348,13 +400,7 @@ export default function CapsuleViewPage() {
                             className="mt-8 grid grid-cols-2 md:grid-cols-3 gap-4"
                           >
                             {images.map((url: string, i: number) => (
-                              <img
-                                key={i}
-                                src={url}
-                                alt={t('openImageAlt', { index: i + 1 })}
-                                className="rounded-xl w-full h-48 object-cover"
-                                style={{ border: '1px solid rgba(28, 25, 23, 0.1)' }}
-                              />
+                              <LetterImage key={i} value={url} alt={t('openImageAlt', { index: i + 1 })} />
                             ))}
                           </motion.div>
                         ) : null
@@ -378,9 +424,7 @@ export default function CapsuleViewPage() {
                               {t('openVoice')}
                             </h3>
                             {audioUrls.map((url: string, i: number) => (
-                              <audio key={i} controls className="w-full" style={{ accentColor: '#5A1E24' }}>
-                                <source src={url} type="audio/webm" />
-                              </audio>
+                              <LetterAudio key={i} value={url} />
                             ))}
                           </motion.div>
                         ) : null
@@ -422,7 +466,44 @@ export default function CapsuleViewPage() {
               )}
             </AnimatePresence>
           </>
-        ) : null}
+        ) : (
+          // Preview state: drafts, the 24h preview window (lock_preview_at)
+          // and print mode must never render an empty screen.
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mfm-neon-shell rounded-[28px] p-8"
+          >
+            <div className="mb-6 flex flex-wrap items-center justify-center gap-2">
+              <span className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                <Eye className="w-3.5 h-3.5" />
+                {t('openPreviewTitle')}
+              </span>
+            </div>
+            {capsule.title && (
+              <h1
+                className="mb-5 text-2xl font-bold md:text-3xl"
+                style={{ color: '#4A3428', fontFamily: "'Cormorant Garamond', Georgia, serif", overflowWrap: 'anywhere' }}
+              >
+                {capsule.title}
+              </h1>
+            )}
+            <div
+              className="mfm-print-letter-content whitespace-pre-wrap rounded-xl border border-[#EDE4D8] bg-[#FFFBF7] p-5 text-lg leading-8"
+              style={{ color: '#1C1917', fontFamily: "'Courier Prime', 'Courier New', monospace", overflowWrap: 'anywhere' }}
+            >
+              {capsule.content}
+            </div>
+            <p className="mt-6 text-center text-sm" style={{ color: '#8B7355' }}>
+              {t('openPreviewText', { date: formatDate(capsule.delivery_date, locale) })}
+            </p>
+            <div className="mt-6 text-center">
+              <Link href="/dashboard">
+                <Button variant="secondary">{t('openBack')}</Button>
+              </Link>
+            </div>
+          </motion.div>
+        )}
       </main>
     </div>
   )

@@ -222,8 +222,8 @@ a,
 }
 
 :focus-visible {
-  outline: 3px solid rgba(114, 47, 55, 0.28);
-  outline-offset: 3px;
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 button,
@@ -333,6 +333,14 @@ a {
 
 .mfm-safe-bottom {
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+/* Lange Brieflisten: der Browser überspringt Layout und Paint für Karten
+   außerhalb des Viewports. shortcut: keine echte Virtualisierung (DOM bleibt
+   vollständig), bei >10k Briefen paginieren. */
+.capsule-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
 }
 
 /* Custom Scrollbar */

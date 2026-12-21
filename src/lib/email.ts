@@ -1,4 +1,5 @@
 import { Resend } from 'resend'
+import { escapeHtml } from './html'
 
 function getResend() {
   if (!process.env.RESEND_API_KEY) {
@@ -65,6 +66,7 @@ export async function sendCapsuleEmail({
   }
 
   const t = translations[language]
+  const subjectTitle = capsule.title?.replace(/[\r\n]+/g, ' ').trim()
   const text = [
     t.headline,
     '',
@@ -79,7 +81,7 @@ export async function sendCapsuleEmail({
     const { error } = await getResend().emails.send({
       from: 'Message Future Me <noreply@contact.messagefutureme.xyz>',
       to: recipientEmail,
-      subject: capsule.title ? `${t.subject}: ${capsule.title}` : t.subject,
+      subject: subjectTitle ? `${t.subject}: ${subjectTitle}` : t.subject,
       text,
       html: `
 <!DOCTYPE html>
@@ -118,7 +120,7 @@ export async function sendCapsuleEmail({
 
               ${capsule.title ? `
               <p style="margin: 0 0 24px 0; color: #4A3428; font-size: 19px; line-height: 1.5; text-align: center; font-family: ${fontStack}; font-weight: bold;">
-                „${capsule.title}"
+                „${escapeHtml(capsule.title)}"
               </p>
               ` : ''}
 

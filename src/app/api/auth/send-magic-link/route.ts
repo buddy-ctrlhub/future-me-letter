@@ -1,23 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Resend } from 'resend'
 import { generateMagicToken } from '@/lib/auth/magic-link'
+import { createRateLimiter } from '@/lib/rate-limit'
 
 type MailLanguage = 'de' | 'en' | 'ar'
 
+// Throttle per IP + address: 3 mails per minute is plenty for a human and
+// keeps the endpoint from being used as a spam relay or to burn the Resend quota.
+const magicLinkLimiter = createRateLimiter({ limit: 3, windowMs: 60_000 })
+
 // User-facing errors stay generic: provider messages (API keys, quotas, ...)
 // must never reach the browser.
-const publicErrors: Record<MailLanguage, { invalidEmail: string; sendFailed: string }> = {
+const publicErrors: Record<MailLanguage, { invalidEmail: string; sendFailed: string; tooMany: string }> = {
   de: {
     invalidEmail: 'Bitte gib eine gültige E-Mail-Adresse ein.',
     sendFailed: 'Die E-Mail konnte gerade nicht gesendet werden. Versuch es in einer Minute noch einmal.',
+    tooMany: 'Zu viele Anfragen. Bitte warte eine Minute.',
   },
   en: {
     invalidEmail: 'Please enter a valid email address.',
     sendFailed: 'The email could not be sent right now. Please try again in a minute.',
+    tooMany: 'Too many requests. Please wait a minute.',
   },
   ar: {
     invalidEmail: 'يرجى إدخال بريد إلكتروني صحيح.',
     sendFailed: 'تعذر إرسال البريد الآن. حاول مرة أخرى بعد دقيقة.',
+    tooMany: 'طلبات كثيرة جداً. يرجى الانتظار دقيقة.',
   },
 }
 
@@ -105,6 +113,17 @@ export async function POST(request: NextRequest) {
 
     if (!email || typeof email !== 'string' || !email.includes('@')) {
       return NextResponse.json({ error: publicErrors[language].invalidEmail }, { status: 400 })
+    }
+
+    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+      || request.headers.get('x-real-ip')
+      || 'unknown'
+    const { allowed, retryAfterMs } = magicLinkLimiter(`${ip}:${email.toLowerCase()}`)
+    if (!allowed) {
+      return NextResponse.json(
+        { error: publicErrors[language].tooMany },
+        { status: 429, headers: { 'Retry-After': String(Math.ceil(retryAfterMs / 1000)) } },
+      )
     }
 
     const apiKey = process.env.RESEND_API_KEY

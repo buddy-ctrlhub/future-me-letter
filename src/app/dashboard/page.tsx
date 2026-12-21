@@ -200,7 +200,7 @@ export default function DashboardPage() {
       </header>
 
       {toast && (
-        <div className="fixed left-1/2 top-20 z-50 -translate-x-1/2 rounded-full bg-[#34251D] px-4 py-2 text-sm text-white shadow-xl">
+        <div role="status" aria-live="polite" className="fixed left-1/2 top-20 z-50 -translate-x-1/2 rounded-full bg-[#34251D] px-4 py-2 text-sm text-white shadow-xl">
           {toast}
         </div>
       )}
@@ -258,7 +258,7 @@ export default function DashboardPage() {
               return (
                 <article
                   key={capsule.id}
-                  className={`relative rounded-3xl border bg-[#FFFBF7] p-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md sm:p-6 ${
+                  className={`capsule-card relative rounded-3xl border bg-[#FFFBF7] p-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md sm:p-6 ${
                     openable ? 'border-emerald-300 hover:border-emerald-400' : 'border-[#EDE4D8] hover:border-primary/25'
                   }`}
                 >
@@ -300,11 +300,11 @@ export default function DashboardPage() {
                       )}
                       {editable && (
                         <Link href={capsule.status === 'draft' ? `/capsule/new?draft=${capsule.id}` : `/capsule/new?edit=${capsule.id}`}>
-                          <Button variant="ghost" size="sm"><Edit3 className="h-4 w-4" /> <span className="hidden sm:inline">{t('editorEdit')}</span></Button>
+                          <Button variant="ghost" size="sm" aria-label={t('editorEdit')}><Edit3 className="h-4 w-4" /> <span className="hidden sm:inline">{t('editorEdit')}</span></Button>
                         </Link>
                       )}
                       <div className="relative">
-                        <Button variant="ghost" size="sm" onClick={() => setShareOpen(shareOpen === capsule.id ? null : capsule.id)}>
+                        <Button variant="ghost" size="sm" aria-label={t('dashShare')} aria-expanded={shareOpen === capsule.id} onClick={() => setShareOpen(shareOpen === capsule.id ? null : capsule.id)}>
                           <Share2 className="h-4 w-4" />
                         </Button>
                         {shareOpen === capsule.id && (
@@ -321,7 +321,7 @@ export default function DashboardPage() {
                           </div>
                         )}
                       </div>
-                      <Button variant="ghost" size="sm" onClick={() => setDeleteConfirm(capsule.id)}>
+                      <Button variant="ghost" size="sm" aria-label={t('dashDeleteBtn')} onClick={() => setDeleteConfirm(capsule.id)}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>

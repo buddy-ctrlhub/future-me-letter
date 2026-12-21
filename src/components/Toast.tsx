@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useCallback, ReactNode } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, CheckCircle, AlertCircle, Info, XCircle } from 'lucide-react'
+import { useI18n } from '@/lib/i18n'
 
 type ToastType = 'success' | 'error' | 'info' | 'warning'
 
@@ -51,6 +52,7 @@ const iconStyles = {
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
+  const { t } = useI18n()
 
   const showToast = useCallback((message: string, type: ToastType = 'info') => {
     const id = Math.random().toString(36).substring(2, 9)
@@ -71,7 +73,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       
       {/* Toast Container */}
-      <div className="fixed bottom-6 right-6 z-[100] flex flex-col gap-3 max-w-sm">
+      <div
+        role="status"
+        aria-live="polite"
+        className="fixed bottom-6 right-6 z-[100] flex flex-col gap-3 max-w-sm"
+      >
         <AnimatePresence mode="popLayout">
           {toasts.map(toast => {
             const Icon = icons[toast.type]
@@ -88,6 +94,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <p className="text-sm font-medium flex-1">{toast.message}</p>
                 <button
                   onClick={() => dismissToast(toast.id)}
+                  aria-label={t('cmdClose')}
                   className="flex-shrink-0 hover:opacity-70 transition-opacity"
                 >
                   <X className="w-4 h-4 opacity-50" />

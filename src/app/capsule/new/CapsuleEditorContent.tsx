@@ -24,7 +24,10 @@ const FAR_FUTURE_ISO = new Date('9999-12-31T00:00:00.000Z').toISOString()
 export function CapsuleEditorContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const draftId = searchParams.get('draft')
+  const draftIdParam = searchParams.get('draft')
+  // The URL param is only the initial value: after the first save we keep the
+  // returned id in state, otherwise a second save would insert a new draft.
+  const [draftId, setDraftId] = useState<string | null>(draftIdParam)
   const { t, dir, locale } = useI18n()
   
   const [title, setTitle] = useState('')
@@ -49,7 +52,7 @@ export function CapsuleEditorContent() {
   const [mediaFiles, setMediaFiles] = useState<{ file: File; preview: string; uploading?: boolean; url?: string; type: 'image' | 'video' }[]>([])
   const [selectedMood, setSelectedMood] = useState<string>('')
   const [fontStyle, setFontStyle] = useState<'normal' | 'handwritten' | 'formal'>('handwritten')
-  const [loadingDraft, setLoadingDraft] = useState(!!draftId)
+  const [loadingDraft, setLoadingDraft] = useState(!!draftIdParam)
   const [savingDraft, setSavingDraft] = useState(false)
   const [showFontPicker, setShowFontPicker] = useState(false)
   const [showMoodPicker, setShowMoodPicker] = useState(false)
@@ -203,11 +206,11 @@ export function CapsuleEditorContent() {
 
       setUser(user)
       
-      if (draftId) {
+      if (draftIdParam) {
         const { data, error } = await (supabase
           .from('capsules') as any)
           .select('*')
-          .eq('id', draftId)
+          .eq('id', draftIdParam)
           .eq('user_id', user.id)
           .single()
         
@@ -227,7 +230,7 @@ export function CapsuleEditorContent() {
     }
     
     checkUser()
-  }, [supabase, router, draftId, searchParams])
+  }, [supabase, router, draftIdParam, searchParams])
 
   useEffect(() => {
     if (guidedToDateRef.current || !content.trim() || deliveryDate) return
@@ -294,7 +297,8 @@ export function CapsuleEditorContent() {
 
         if (error) throw error
 
-        // Update URL with draft ID
+        // Update URL with draft ID and remember it for the next save
+        setDraftId(data.id)
         window.history.replaceState(null, '', `/capsule/new?draft=${data.id}`)
         return data
       }
@@ -435,7 +439,10 @@ export function CapsuleEditorContent() {
     
     for (const media of mediaFiles) {
       const ext = media.file.name.split('.').pop() || 'jpg'
-      const fileName = `${capsuleId}/${Date.now()}-${Math.random().toString(36).substr(2, 9)}.${ext}`
+      // First folder MUST be the auth uid: the storage RLS policy reads
+      // storage.foldername(name)[1] = auth.uid(). The bucket is private, so we
+      // store the object path and sign it when the letter is opened.
+      const fileName = `${user.id}/${capsuleId}/${Date.now()}-${Math.random().toString(36).substr(2, 9)}.${ext}`
       
       const { data, error } = await supabase.storage
         .from('capsule-media')
@@ -450,11 +457,7 @@ export function CapsuleEditorContent() {
         continue
       }
       
-      const { data: urlData } = supabase.storage
-        .from('capsule-media')
-        .getPublicUrl(fileName)
-      
-      uploadedUrls.push(urlData.publicUrl)
+      uploadedUrls.push(fileName)
     }
     
     return uploadedUrls
@@ -465,7 +468,7 @@ export function CapsuleEditorContent() {
     const uploadedUrls: string[] = []
     
     for (const memo of voiceMemos) {
-      const fileName = `${capsuleId}/audio-${Date.now()}-${Math.random().toString(36).substr(2, 9)}.webm`
+      const fileName = `${user.id}/${capsuleId}/audio-${Date.now()}-${Math.random().toString(36).substr(2, 9)}.webm`
       
       const { data, error } = await supabase.storage
         .from('capsule-media')
@@ -480,11 +483,7 @@ export function CapsuleEditorContent() {
         continue
       }
       
-      const { data: urlData } = supabase.storage
-        .from('capsule-media')
-        .getPublicUrl(fileName)
-      
-      uploadedUrls.push(urlData.publicUrl)
+      uploadedUrls.push(fileName)
     }
     
     return uploadedUrls
@@ -1148,7 +1147,8 @@ export function CapsuleEditorContent() {
                         fontSize: '16px',
                         lineHeight: '1.8',
                         maxHeight: '200px',
-                        overflow: 'hidden'
+                        overflow: 'hidden',
+                        overflowWrap: 'anywhere'
                       }}
                     >
                       {content}
@@ -1349,16 +1349,6 @@ export function CapsuleEditorContent() {
 }
 
 // ─── AI Assistant Button ──────────────────────────────────────────────────
-
-function SparklesIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="#722F37" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M9.813 15.904L9 18l-1.06-3.06L5 14l2.94-1.06L9 10l.813 2.94L12.75 14l-2.937.904z" />
-      <path d="M16.5 5.5l.532 1.968L19 8l-1.968.532L16.5 10.5l-.532-1.968L14 8l1.968-.532L16.5 5.5z" />
-      <path d="M12.5 16.5l.319 1.181L14 18l-1.181.319-.319 1.181-.319-1.181L11 18l1.181-.319.319-1.181z" />
-    </svg>
-  )
-}
 
 function AIAssistButton({ content, setContent }: { content: string; setContent: (v: string) => void }) {
   const { t, locale } = useI18n()

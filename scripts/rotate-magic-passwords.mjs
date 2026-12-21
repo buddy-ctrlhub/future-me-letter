@@ -34,10 +34,10 @@ try {
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-const secret = process.env.MAGIC_LINK_SECRET || process.env.CRON_SECRET
+const secret = process.env.MAGIC_LINK_PASSWORD_SECRET
 
 if (!url || !anonKey || !serviceKey || !secret) {
-  console.error('Missing env: need NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY and MAGIC_LINK_SECRET/CRON_SECRET')
+  console.error('Missing env: need NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY and MAGIC_LINK_PASSWORD_SECRET')
   process.exit(1)
 }
 

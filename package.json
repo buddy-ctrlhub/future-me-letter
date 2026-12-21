@@ -15,15 +15,9 @@
     "test:hater": "node tests/qa-hater-test.mjs"
   },
   "dependencies": {
-    "@react-three/drei": "^9.108.3",
-    "@react-three/fiber": "^8.17.10",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.105.4",
-    "@tiptap/extension-placeholder": "2.1.0",
-    "@tiptap/react": "2.1.0",
-    "@tiptap/starter-kit": "2.1.0",
     "clsx": "2.1.0",
-    "date-fns": "3.0.0",
     "framer-motion": "11.0.0",
     "lucide-react": "0.400.0",
     "next": "^14.2.35",
@@ -32,9 +26,7 @@
     "replicate": "^1.4.0",
     "resend": "3.0.0",
     "tailwind-merge": "2.2.0",
-    "three": "^0.160.0",
-    "zod": "3.22.0",
-    "zustand": "4.5.0"
+    "zod": "3.22.0"
   },
   "devDependencies": {
     "@types/node": "20.0.0",

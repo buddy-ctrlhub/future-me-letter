@@ -2,16 +2,20 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 
 const ONE_HOUR_MS = 3600000
 
-function getSecret(): string {
-  const secret = process.env.MAGIC_LINK_SECRET || process.env.CRON_SECRET
+// Token signing and password derivation use SEPARATE secrets: a leak of one
+// must never compromise the other (the old code fell back to CRON_SECRET).
+type SecretName = 'MAGIC_LINK_SECRET' | 'MAGIC_LINK_PASSWORD_SECRET'
+
+function getSecret(name: SecretName): string {
+  const secret = process.env[name]
   if (!secret) {
-    throw new Error('MAGIC_LINK_SECRET (or CRON_SECRET) must be set to sign magic links')
+    throw new Error(`${name} must be set`)
   }
   return secret
 }
 
 function sign(payload: string): string {
-  return createHmac('sha256', getSecret()).update(payload).digest('base64url')
+  return createHmac('sha256', getSecret('MAGIC_LINK_SECRET')).update(payload).digest('base64url')
 }
 
 export function generateMagicToken(email: string, now = Date.now()): string {
@@ -41,10 +45,11 @@ export function parseMagicToken(token: string, now = Date.now()): { email: strin
   }
 }
 
-// Fallback credential for accounts created through magic links. Derived with the
-// server secret so it cannot be computed from the email address alone.
+// Fallback credential for accounts created through magic links. Derived with a
+// dedicated password secret (never the token/CRON secret), so it cannot be
+// computed from the email address alone nor from a leaked token secret.
 export function deriveMagicPassword(email: string): string {
-  const hash = createHmac('sha256', getSecret())
+  const hash = createHmac('sha256', getSecret('MAGIC_LINK_PASSWORD_SECRET'))
     .update(`mfm-password:${email.toLowerCase()}`)
     .digest('base64url')
     .replace(/[^a-zA-Z0-9]/g, 'x')

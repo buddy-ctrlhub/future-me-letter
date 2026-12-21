@@ -21,7 +21,7 @@ const sandbox = {
   exports: {},
   module: { exports: {} },
   require: createRequire(import.meta.url),
-  process: { env: { MAGIC_LINK_SECRET: 'test-secret-for-static-checks' } },
+  process: { env: { MAGIC_LINK_SECRET: 'test-secret-for-static-checks', MAGIC_LINK_PASSWORD_SECRET: 'test-password-secret' } },
   Buffer,
   Date,
   URL,

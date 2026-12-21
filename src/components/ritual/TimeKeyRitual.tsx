@@ -591,6 +591,20 @@ export function TimeKeyRitual({
             />
           </div>
           <p className="min-h-6 px-2 text-sm leading-snug text-[#f2eadb]/90 sm:text-base">{instruction}</p>
+          {!completed && (
+            // Keyboard/switch path: the drag gestures stay the primary
+            // interaction, but every phase can also be completed with one
+            // deliberate Enter/Space activation (WCAG 2.1.1, 2.5.7).
+            <button
+              type="button"
+              data-testid="ritual-accessible-advance"
+              onClick={() => machine.accessibleAdvance()}
+              disabled={busy}
+              className="rounded-full border border-[#f4ead7]/40 px-5 py-2 text-sm font-semibold text-[#f4ead7] transition hover:bg-[#f4ead7]/10 focus-visible:outline-[#f4ead7] disabled:opacity-40"
+            >
+              {t('ritualContinue')}
+            </button>
+          )}
           {completed && (
             <motion.div
               className="grid h-16 w-16 place-items-center rounded-full border border-[#d4a574]/40 bg-[#d4a574]/10"

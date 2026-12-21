@@ -77,36 +77,46 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const tempPw = deriveMagicPassword(email)
-
-    // 1) Try sign in — works if user exists
-    const { data: si, error: siErr } = await supabase.auth.signInWithPassword({
-      email, password: tempPw,
-    })
-    if (si?.session) {
-      return respondWithSession(request, si.session)
+    // Legacy password fallback only runs when its own secret is configured;
+    // the token secret is never reused to derive account passwords.
+    let tempPw: string | null = null
+    try {
+      tempPw = deriveMagicPassword(email)
+    } catch {
+      // MAGIC_LINK_PASSWORD_SECRET not configured
     }
 
-    // 2) Sign up — creates user with auto-confirm
-    const { data: su, error: suErr } = await supabase.auth.signUp({
-      email, password: tempPw,
-    })
-    if (su?.session) {
-      return respondWithSession(request, su.session)
-    }
-
-    // 3) Update password + retry
-    const { error: upErr } = await supabase.auth.updateUser({ password: tempPw })
-    if (!upErr) {
-      const { data: si2 } = await supabase.auth.signInWithPassword({
+    if (tempPw) {
+      // 1) Try sign in — works if user exists
+      const { data: si, error: siErr } = await supabase.auth.signInWithPassword({
         email, password: tempPw,
       })
-      if (si2?.session) {
-        return respondWithSession(request, si2.session)
+      if (si?.session) {
+        return respondWithSession(request, si.session)
       }
+
+      // 2) Sign up — creates user with auto-confirm
+      const { data: su, error: suErr } = await supabase.auth.signUp({
+        email, password: tempPw,
+      })
+      if (su?.session) {
+        return respondWithSession(request, su.session)
+      }
+
+      // 3) Update password + retry
+      const { error: upErr } = await supabase.auth.updateUser({ password: tempPw })
+      if (!upErr) {
+        const { data: si2 } = await supabase.auth.signInWithPassword({
+          email, password: tempPw,
+        })
+        if (si2?.session) {
+          return respondWithSession(request, si2.session)
+        }
+      }
+
+      console.error('Verify error: password fallback failed', { siErr: siErr?.message, suErr: suErr?.message })
     }
 
-    console.error('Verify error: no session could be established', { siErr: siErr?.message, suErr: suErr?.message })
     return NextResponse.json({ error: publicVerifyErrors.failed }, { status: 500 })
   } catch (error) {
     console.error('Verify error:', error)

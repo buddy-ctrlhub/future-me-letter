@@ -312,11 +312,15 @@ export default function AuthPage() {
                 icon={<Mail className="w-5 h-5" />}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? 'auth-error' : undefined}
                 required
               />
 
               {error && (
                 <motion.div
+                  id="auth-error"
+                  role="alert"
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: 'auto' }}
                   className="p-4 rounded-xl border flex items-start gap-3"
@@ -348,6 +352,8 @@ export default function AuthPage() {
                 icon={<Mail className="w-5 h-5" />}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? 'auth-error' : undefined}
                 required
               />
 
@@ -359,11 +365,14 @@ export default function AuthPage() {
                   icon={<Lock className="w-5 h-5" />}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? 'auth-error' : undefined}
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={t('authPassword')}
                   className="absolute right-3 top-9"
                   style={{ color: 'var(--ink-light)' }}
                 >
@@ -379,6 +388,8 @@ export default function AuthPage() {
 
               {error && (
                 <motion.div
+                  id="auth-error"
+                  role="alert"
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: 'auto' }}
                   className="p-4 rounded-xl border flex items-start gap-3"

@@ -1,4 +1,5 @@
 import { Resend } from 'resend'
+import { escapeHtml } from './html'
 
 type MailLanguage = 'de' | 'en' | 'ar'
 
@@ -137,7 +138,7 @@ export async function sendCapsuleDeliveredEmail(email: string, capsuleTitle: str
       ${t.canRead}
     </p>
     <p style="margin: 0 0 24px 0; color: #4A3428; font-size: 19px; text-align: center; font-family: ${fontStack}; font-weight: bold;">
-      „${capsuleTitle}"
+      „${escapeHtml(capsuleTitle)}"
     </p>
     <p style="margin: 0 0 28px 0; color: #8B7355; font-size: 14px; text-align: center; font-style: italic;">
       ${t.protectedNote}
@@ -214,7 +215,7 @@ export async function sendCapsuleReminderEmail(email: string, capsuleTitle: stri
       </p>
     </div>
     <p style="margin: 0 0 28px 0; color: #4A3428; font-size: 18px; text-align: center; font-family: ${fontStack}; font-weight: bold;">
-      „${capsuleTitle}"
+      „${escapeHtml(capsuleTitle)}"
     </p>
     ${ctaButton(dashboardUrl, t.button)}
   `
