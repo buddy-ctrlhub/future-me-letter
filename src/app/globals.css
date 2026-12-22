@@ -108,7 +108,7 @@ html[dir="rtl"] .brand-footer {
 @layer components {
   /* Premium button base styles */
   button, [role="button"] {
-    transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
   }
 
   /* Primary buttons - premium gradient */
@@ -127,10 +127,9 @@ html[dir="rtl"] .brand-footer {
     box-shadow: 0 4px 8px rgba(114, 47, 55, 0.15);
   }
 
-  /* Input focus states - premium ring */
-  input:focus, textarea:focus, select:focus {
-    outline: none;
-    box-shadow: 0 0 0 3px rgba(114, 47, 55, 0.1), 0 0 0 1px rgba(114, 47, 55, 0.3);
+  /* Input focus states - strong visible ring on keyboard focus */
+  input:focus-visible, textarea:focus-visible, select:focus-visible {
+    box-shadow: 0 0 0 3px rgba(114, 47, 55, 0.35);
   }
 
   /* Card shadows - premium depth */
@@ -206,12 +205,10 @@ a,
 @media print {
   body {
     background: #fffaf3 !important;
-    overflow: hidden !important;
   }
 
+  /* Never clip the letter: a printed letter may span several pages. */
   .mfm-print-letter-content {
-    max-height: 260mm;
-    overflow: hidden !important;
     page-break-inside: avoid;
   }
 }
@@ -224,6 +221,13 @@ a,
 :focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+/* High-contrast mode: a transparent gradient text would vanish. */
+@media (forced-colors: active) {
+  .text-transparent {
+    -webkit-text-fill-color: CanvasText;
+  }
 }
 
 button,

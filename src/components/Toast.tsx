@@ -37,17 +37,17 @@ const icons = {
 }
 
 const styles = {
-  success: 'bg-emerald-50 border-emerald-200 text-emerald-800',
-  error: 'bg-red-50 border-red-200 text-red-800',
-  info: 'bg-blue-50 border-blue-200 text-blue-800',
-  warning: 'bg-amber-50 border-amber-200 text-amber-800',
+  success: 'bg-[var(--success-light)] border-[var(--success)] text-ink',
+  error: 'bg-[#FBE9E7] border-[var(--error)] text-ink',
+  info: 'bg-[var(--parchment)] border-[var(--primary)] text-ink',
+  warning: 'bg-[var(--warning-light)] border-[var(--warning)] text-ink',
 }
 
 const iconStyles = {
-  success: 'text-emerald-500',
-  error: 'text-red-500',
-  info: 'text-blue-500',
-  warning: 'text-amber-500',
+  success: 'text-[var(--success)]',
+  error: 'text-[var(--error)]',
+  info: 'text-[var(--primary)]',
+  warning: 'text-[var(--warning)]',
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {

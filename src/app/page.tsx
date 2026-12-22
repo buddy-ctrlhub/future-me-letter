@@ -1,7 +1,7 @@
 'use client'
 export const dynamic = 'force-dynamic'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import Link from 'next/link'
 import { ArrowRight, Clock, Lock, Mail, Menu, ShieldCheck, Feather, X } from 'lucide-react'
@@ -12,6 +12,20 @@ import { useI18n } from '@/lib/i18n'
 export default function HomePage() {
   const { t, dir } = useI18n()
   const [menuOpen, setMenuOpen] = useState(false)
+  const menuBtnRef = useRef<HTMLButtonElement>(null)
+
+  // Escape closes the mobile menu and returns focus to its trigger.
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false)
+        menuBtnRef.current?.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [menuOpen])
   const features = [
     {
       icon: Mail,
@@ -76,9 +90,11 @@ export default function HomePage() {
             </Link>
 
             <button
+              ref={menuBtnRef}
               type="button"
               onClick={() => setMenuOpen((open) => !open)}
               aria-expanded={menuOpen}
+              aria-controls="mobile-menu"
               aria-label={t('navMenu')}
               className="grid h-10 w-10 place-items-center rounded-xl border border-primary/20 bg-white/65 text-primary transition hover:bg-white sm:hidden"
             >
@@ -90,6 +106,7 @@ export default function HomePage() {
         <AnimatePresence>
           {menuOpen && (
             <motion.div
+              id="mobile-menu"
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}

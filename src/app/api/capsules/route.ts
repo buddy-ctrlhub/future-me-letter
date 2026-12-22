@@ -1,16 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { getApiUser } from '@/lib/api-auth'
 import { createCapsuleSchema } from '@/lib/schemas'
 
 // GET /api/capsules - List all capsules for authenticated user
 export async function GET(request: NextRequest) {
   try {
-    const supabase = await createClient()
+    const { supabase, user } = await getApiUser()
 
-    // Check if user is authenticated
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
-    
-    if (authError || !user) {
+    if (!user) {
       return NextResponse.json(
         { error: 'Nicht autorisiert' },
         { status: 401 }
@@ -41,12 +38,9 @@ export async function GET(request: NextRequest) {
 // POST /api/capsules - Create a new capsule
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createClient()
+    const { supabase, user } = await getApiUser()
 
-    // Check if user is authenticated
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
-    
-    if (authError || !user) {
+    if (!user) {
       return NextResponse.json(
         { error: 'Nicht autorisiert' },
         { status: 401 }
@@ -105,7 +99,7 @@ export async function POST(request: NextRequest) {
       throw insertError
     }
 
-    console.log(`Capsule created: ${capsule.id} for user ${user.email}`)
+    console.log(`Capsule created: ${capsule.id}`)
 
     return NextResponse.json({ capsule })
   } catch (err: any) {

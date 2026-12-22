@@ -78,3 +78,10 @@ CREATE TRIGGER on_auth_user_created
 CREATE INDEX IF NOT EXISTS capsules_user_id_idx ON capsules(user_id);
 CREATE INDEX IF NOT EXISTS capsules_status_idx ON capsules(status);
 CREATE INDEX IF NOT EXISTS capsules_delivery_date_idx ON capsules(delivery_date);
+
+-- Single-use magic-link tokens (see migrations/20261222000000_magic_token_single_use.sql)
+CREATE TABLE IF NOT EXISTS magic_tokens (
+  token_hash TEXT PRIMARY KEY,
+  used_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE magic_tokens ENABLE ROW LEVEL SECURITY;

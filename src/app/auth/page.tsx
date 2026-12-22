@@ -111,32 +111,14 @@ export default function AuthPage() {
     
     try {
       // Try to sign in with password
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const { error } = await supabase.auth.signInWithPassword({
         email,
         password,
       })
-      
-      if (error) {
-        // If user doesn't exist, sign them up
-        if (error.message.includes('Invalid login credentials')) {
-          const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-            email,
-            password,
-          })
-          
-          if (signUpError) throw signUpError
-          
-          // Auto sign in after signup
-          const { error: signInError } = await supabase.auth.signInWithPassword({
-            email,
-            password,
-          })
-          
-          if (signInError) throw signInError
-        } else {
-          throw error
-        }
-      }
+
+      // A failed login must never create an account: a typo would silently
+      // open a second account, and the behaviour enables enumeration.
+      if (error) throw error
       
       // Sync language preference from profile
       try {
@@ -217,9 +199,9 @@ export default function AuthPage() {
           className="hidden lg:block"
         >
           <BrandLogo size="lg" className="mb-12" />
-          <h1 className="max-w-xl text-6xl font-bold leading-[0.95] text-ink">
+          <h2 className="max-w-xl text-6xl font-bold leading-[0.95] text-ink">
             {t('authTitle')}
-          </h1>
+          </h2>
           <p className="mt-7 max-w-lg text-xl leading-relaxed text-ink-light">
             {t('authText')}
           </p>
@@ -284,6 +266,7 @@ export default function AuthPage() {
             <button
               type="button"
               onClick={() => setLoginMethod('magic')}
+              aria-pressed={loginMethod === 'magic'}
               className={`mfm-pressable flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold ${
                 loginMethod === 'magic' ? 'bg-primary text-white shadow-sm' : 'text-ink-light hover:text-ink'
               }`}
@@ -294,6 +277,7 @@ export default function AuthPage() {
             <button
               type="button"
               onClick={() => setLoginMethod('password')}
+              aria-pressed={loginMethod === 'password'}
               className={`mfm-pressable flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold ${
                 loginMethod === 'password' ? 'bg-primary text-white shadow-sm' : 'text-ink-light hover:text-ink'
               }`}
@@ -368,7 +352,8 @@ export default function AuthPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  aria-label={t('authPassword')}
+                  aria-label={showPassword ? t('authHidePassword') : t('authShowPassword')}
+                  aria-pressed={showPassword}
                   className="absolute right-3 top-9"
                   style={{ color: 'var(--ink-light)' }}
                 >

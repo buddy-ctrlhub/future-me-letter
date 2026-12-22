@@ -158,17 +158,33 @@ export async function GET(request: NextRequest) {
     // --- 2) Reminders for capsules arriving soon ---
     // Requires the reminder_*_sent_at columns from
     // supabase/migrations/20261220000000_reminder_idempotency.sql.
+    // Calendar day in a given timezone, e.g. "2026-12-22".
+    const dayKey = (date: Date, timeZone: string) =>
+      new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
+    const addDays = (key: string, days: number) => {
+      const [y, m, d] = key.split('-').map(Number)
+      return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
+    }
+    const safeZone = (timeZone: string | null | undefined) => {
+      try {
+        new Intl.DateTimeFormat('en-CA', { timeZone: timeZone || 'UTC' }).format()
+        return timeZone || 'UTC'
+      } catch {
+        return 'UTC'
+      }
+    }
+
     const sendReminderWindow = async (daysUntil: 7 | 1) => {
       const claimColumn = daysUntil === 7 ? 'reminder_7d_sent_at' : 'reminder_1d_sent_at'
-      const start = new Date()
-      start.setDate(start.getDate() + daysUntil)
-      start.setHours(0, 0, 0, 0)
-      const end = new Date(start)
-      end.setDate(end.getDate() + 1)
+      const now = new Date()
+      // The reminder day belongs to the capsule's timezone, not the server's:
+      // fetch a wider UTC window and match the calendar day per capsule below.
+      const start = new Date(now.getTime() + (daysUntil - 1) * 86400000)
+      const end = new Date(now.getTime() + (daysUntil + 2) * 86400000)
 
       const { data: upcoming, error: windowError } = await supabase
         .from('capsules')
-        .select('id, user_id, title, delivery_date')
+        .select('id, user_id, title, delivery_date, timezone')
         .eq('status', 'scheduled')
         .gte('delivery_date', start.toISOString())
         .lt('delivery_date', end.toISOString())
@@ -180,6 +196,9 @@ export async function GET(request: NextRequest) {
       }
 
       for (const capsule of upcoming ?? []) {
+        // Only when the delivery day in the capsule's own timezone is exactly N days away.
+        const zone = safeZone(capsule.timezone)
+        if (dayKey(new Date(capsule.delivery_date), zone) !== addDays(dayKey(now, zone), daysUntil)) continue
         try {
           const recipient = await resolveRecipient(supabase, capsule.user_id)
           if (!recipient) {

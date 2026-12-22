@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { createHash } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { createServerClient } from '@supabase/ssr'
 import { deriveMagicPassword, parseMagicToken } from '@/lib/auth/magic-link'
@@ -15,12 +16,9 @@ const publicVerifyErrors = {
 } as const
 
 async function respondWithSession(request: NextRequest, session: any) {
-  const response = NextResponse.json({
-    success: true,
-    access_token: session.access_token,
-    refresh_token: session.refresh_token,
-    session,
-  })
+  // The session lives in httpOnly cookies only. Handing tokens back in the
+  // JSON body would expose them to any XSS on the page.
+  const response = NextResponse.json({ success: true })
 
   const serverSupabase = createServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {
@@ -59,6 +57,19 @@ export async function POST(request: NextRequest) {
     const supabase = createClient(supabaseUrl, supabaseAnonKey)
     const admin = createAdminClient()
 
+    // Single use: the token is a stateless HMAC, so reserve its hash before
+    // doing anything with it. A second use hits the primary key.
+    const tokenHash = createHash('sha256').update(token).digest('hex')
+    const { error: reserveError } = await admin.from('magic_tokens').insert({ token_hash: tokenHash })
+    if (reserveError) {
+      if (reserveError.code === '23505') {
+        return NextResponse.json({ error: publicVerifyErrors.invalidToken }, { status: 401 })
+      }
+      // Infra problem (e.g. migration not applied): never lock users out
+      // because of it - log loudly and continue.
+      console.error('Magic token reservation failed:', reserveError.message)
+    }
+
     const generated = await admin.auth.admin.generateLink({
       type: 'magiclink',
       email,
@@ -77,13 +88,17 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Legacy password fallback only runs when its own secret is configured;
-    // the token secret is never reused to derive account passwords.
+    // Legacy password fallback: off by default. The deterministic password is
+    // derived from the email + a shared secret, so a leaked secret compromises
+    // every account it ever created. Only enable it explicitly.
+    const allowPasswordFallback = process.env.MAGIC_LINK_PASSWORD_FALLBACK === '1'
     let tempPw: string | null = null
-    try {
-      tempPw = deriveMagicPassword(email)
-    } catch {
-      // MAGIC_LINK_PASSWORD_SECRET not configured
+    if (allowPasswordFallback) {
+      try {
+        tempPw = deriveMagicPassword(email)
+      } catch {
+        // MAGIC_LINK_PASSWORD_SECRET not configured
+      }
     }
 
     if (tempPw) {

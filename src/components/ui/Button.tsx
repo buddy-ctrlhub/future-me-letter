@@ -6,10 +6,12 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'ghost'
   size?: 'sm' | 'md' | 'lg'
   loading?: boolean
+  /** Render as a link instead of nesting a button inside <Link>. */
+  href?: string
 }
 
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant = 'primary', size = 'md', loading, disabled, children, ...props }, ref) => {
+  ({ className, variant = 'primary', size = 'md', loading, disabled, children, href, ...props }, ref) => {
     const baseStyles = 'inline-flex items-center justify-center gap-2 font-medium rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed'
     
     const variants = {
@@ -24,10 +26,17 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       lg: 'px-8 py-4 text-lg'
     }
 
+    const classes = twMerge(clsx(baseStyles, variants[variant], sizes[size], className))
+
+    // A link that looks like a button: one interactive element, valid HTML.
+    if (href) {
+      return <a href={href} className={classes}>{children}</a>
+    }
+
     return (
       <button
         ref={ref}
-        className={twMerge(clsx(baseStyles, variants[variant], sizes[size], className))}
+        className={classes}
         disabled={disabled || loading}
         {...props}
       >

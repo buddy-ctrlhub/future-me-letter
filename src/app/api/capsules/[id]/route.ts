@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { getApiUser } from '@/lib/api-auth'
 import { updateCapsuleSchema } from '@/lib/schemas'
 
-function isSealedEditWindowClosed(capsule: any): boolean {
+type SealedCapsule = { status: string; created_at: string }
+
+function isSealedEditWindowClosed(capsule: SealedCapsule): boolean {
   if (capsule.status !== 'scheduled') return false
-  const sealedAt = new Date(capsule.scheduled_at || capsule.updated_at || capsule.created_at).getTime()
+  // The 10-minute window starts when the letter was sealed, not at the
+  // delivery date: scheduled_at lies in the future, which kept the window
+  // open until delivery.
+  const sealedAt = new Date(capsule.created_at).getTime()
   return !Number.isFinite(sealedAt) || Date.now() - sealedAt > 10 * 60 * 1000
 }
 
@@ -15,12 +20,9 @@ export async function GET(
 ) {
   try {
     const { id } = await params
-    const supabase = await createClient()
+    const { supabase, user } = await getApiUser()
 
-    // Check if user is authenticated
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
-    
-    if (authError || !user) {
+    if (!user) {
       return NextResponse.json(
         { error: 'Nicht autorisiert' },
         { status: 401 }
@@ -62,12 +64,9 @@ export async function PUT(
 ) {
   try {
     const { id } = await params
-    const supabase = await createClient()
+    const { supabase, user } = await getApiUser()
 
-    // Check if user is authenticated
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
-    
-    if (authError || !user) {
+    if (!user) {
       return NextResponse.json(
         { error: 'Nicht autorisiert' },
         { status: 401 }
@@ -149,12 +148,9 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params
-    const supabase = await createClient()
+    const { supabase, user } = await getApiUser()
 
-    // Check if user is authenticated
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
-    
-    if (authError || !user) {
+    if (!user) {
       return NextResponse.json(
         { error: 'Nicht autorisiert' },
         { status: 401 }

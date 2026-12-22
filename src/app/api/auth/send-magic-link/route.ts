@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Resend } from 'resend'
 import { generateMagicToken } from '@/lib/auth/magic-link'
 import { createRateLimiter } from '@/lib/rate-limit'
+import { emailSchema } from '@/lib/schemas'
 
 type MailLanguage = 'de' | 'en' | 'ar'
 
@@ -111,7 +112,7 @@ export async function POST(request: NextRequest) {
       language = body.language
     }
 
-    if (!email || typeof email !== 'string' || !email.includes('@')) {
+    if (!email || typeof email !== 'string' || !emailSchema.safeParse(email).success) {
       return NextResponse.json({ error: publicErrors[language].invalidEmail }, { status: 400 })
     }
 

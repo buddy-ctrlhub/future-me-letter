@@ -20,7 +20,9 @@ assert.match(capsule, /mfm-print-letter-content/, 'print mode should mark the le
 const css = read('src/app/globals.css')
 assert.match(css, /@page/, 'print CSS should define page size')
 assert.match(css, /size: A4/, 'print CSS should target one A4 page')
-assert.match(css, /overflow: hidden !important/, 'print CSS should prevent runaway multi-page output')
+// A printed letter may span several pages: the print rules must never clip it.
+const printBlock = css.slice(css.indexOf('@media print'), css.indexOf('@media print') + 400)
+assert.doesNotMatch(printBlock, /overflow: hidden|max-height/, 'print CSS must not clip long letters')
 
 const i18n = read('src/lib/i18n.tsx')
 assert.match(i18n, /dashPrintPdf/, 'share menu copy should be translated')

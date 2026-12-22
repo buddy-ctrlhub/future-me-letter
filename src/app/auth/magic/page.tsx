@@ -2,15 +2,13 @@
 export const dynamic = 'force-dynamic'
 
 import { Suspense, useEffect, useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { CheckCircle2, XCircle } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
 import { useI18n } from '@/lib/i18n'
 
 function MagicLinkHandler() {
-  const router = useRouter()
   const searchParams = useSearchParams()
   const { t, locale, setLocale } = useI18n()
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading')
@@ -35,22 +33,10 @@ function MagicLinkHandler() {
       body: JSON.stringify({ token }),
     })
       .then(r => r.json())
-      .then(async (data) => {
-        if (data.success && data.access_token) {
-          const supabase = createClient()
-          await supabase.auth.setSession({
-            access_token: data.access_token,
-            refresh_token: data.refresh_token,
-          })
-
-          // Browser storage fallback under the Supabase storage key: some
-          // environments cannot persist the session cookie in time.
-          if (data.session) {
-            localStorage.setItem('sb-mspdbqsrzgncrmbtzjse-auth-token', JSON.stringify(data.session))
-          }
-
-          // Wait a tick for cookies/storage to persist before dashboard reads it.
-          await new Promise(r => setTimeout(r, 300))
+      .then((data) => {
+        if (data.success) {
+          // The verify response set the httpOnly session cookies; this page
+          // never sees a token.
           setStatus('success')
           setTimeout(() => { window.location.replace('/dashboard') }, 500)
         } else {
@@ -62,7 +48,7 @@ function MagicLinkHandler() {
         setStatus('error')
         setErrorMsg(t('magicNetworkError'))
       })
-  }, [searchParams, router, locale, setLocale, t])
+  }, [searchParams, locale, setLocale, t])
 
   return (
     <motion.div
