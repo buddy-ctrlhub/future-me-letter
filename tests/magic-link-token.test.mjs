@@ -59,9 +59,12 @@ assert.doesNotMatch(
 )
 
 const magicPage = readFileSync(magicPagePath, 'utf8')
-assert.match(magicPage, /@\/lib\/supabase\/client/, 'magic page must use the app browser client so sessions persist for dashboard')
-assert.match(magicPage, /sb-mspdbqsrzgncrmbtzjse-auth-token/, 'magic page must persist the session under Supabase storage key')
-assert.match(magicPage, /localStorage\.setItem/, 'magic page must have a browser storage fallback')
+const verifyRoute = readFileSync(join(root, 'src/app/api/auth/verify-magic-link/route.ts'), 'utf8')
 assert.match(magicPage, /window\.location\.replace\('\/dashboard'\)/, 'magic page must hard-redirect to dashboard after login')
+// The verify response sets httpOnly cookies; tokens must never be handed to the page.
+assert.doesNotMatch(magicPage, /localStorage\.setItem/, 'magic page must not persist tokens itself')
+assert.doesNotMatch(magicPage, /access_token/, 'token must never reach the page')
+assert.doesNotMatch(verifyRoute, /NextResponse\.json\(\{[^}]*access_token/s, 'verify response must not expose tokens in its body')
+assert.match(verifyRoute, /magic_tokens/, 'magic tokens must be single-use')
 
 console.log('magic link token checks passed')

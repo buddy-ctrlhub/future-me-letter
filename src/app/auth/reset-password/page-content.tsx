@@ -145,7 +145,7 @@ export function ResetPasswordContent() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              minLength={6}
+              minLength={8}
             />
 
             <Input
@@ -156,7 +156,7 @@ export function ResetPasswordContent() {
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
-              minLength={6}
+              minLength={8}
             />
 
             {error && (
@@ -182,3 +182,4 @@ export function ResetPasswordContent() {
     </div>
   )
 }
+

@@ -2,7 +2,6 @@
 export const dynamic = 'force-dynamic'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   Calendar,
@@ -50,6 +49,8 @@ function stripContent(content = '') {
   return content.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
+type CapsuleFilter = 'all' | 'draft' | 'pending' | 'arrived'
+
 export default function DashboardPage() {
   const router = useRouter()
   const { t, locale, dir } = useI18n()
@@ -59,6 +60,8 @@ export default function DashboardPage() {
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null)
   const [shareOpen, setShareOpen] = useState<string | null>(null)
   const [toast, setToast] = useState('')
+  const [loadError, setLoadError] = useState(false)
+  const [filter, setFilter] = useState<CapsuleFilter>('all')
   const supabase = createClient()
 
   const isCapsuleOpenable = (capsule: Capsule) => {
@@ -68,11 +71,14 @@ export default function DashboardPage() {
   const canEditCapsule = (capsule: Capsule) => {
     if (capsule.status === 'draft') return true
     if (capsule.status !== 'scheduled') return false
-    const sealedAt = new Date(capsule.scheduled_at || capsule.updated_at || capsule.created_at).getTime()
+    // The 10-minute window starts at sealing time, not at the (future)
+    // delivery date - otherwise it never closes.
+    const sealedAt = new Date(capsule.created_at).getTime()
     return Number.isFinite(sealedAt) && Date.now() - sealedAt <= 10 * 60 * 1000
   }
 
   const fetchCapsules = useCallback(async (userId: string) => {
+    setLoadError(false)
     try {
       const { data, error } = await supabase
         .from('capsules')
@@ -82,6 +88,9 @@ export default function DashboardPage() {
 
       if (error) throw error
       setCapsules(data || [])
+    } catch {
+      // A failed query must not look like "no letters yet".
+      setLoadError(true)
     } finally {
       setLoading(false)
     }
@@ -120,7 +129,7 @@ export default function DashboardPage() {
     }
 
     checkUser()
-  }, [fetchCapsules, router, supabase])
+  }, [fetchCapsules, locale, router, supabase])
 
   const stats = useMemo(() => {
     const pending = capsules.filter(c => c.status === 'scheduled' && !isCapsuleOpenable(c)).length
@@ -128,6 +137,13 @@ export default function DashboardPage() {
     const drafts = capsules.filter(c => c.status === 'draft').length
     return { pending, arrived, drafts }
   }, [capsules])
+
+  const filtered = useMemo(() => capsules.filter((c) => {
+    if (filter === 'draft') return c.status === 'draft'
+    if (filter === 'pending') return c.status === 'scheduled' && !isCapsuleOpenable(c)
+    if (filter === 'arrived') return c.status === 'sent' || c.status === 'delivered' || (c.status === 'scheduled' && isCapsuleOpenable(c))
+    return true
+  }), [capsules, filter])
 
   const handleLogout = async () => {
     await supabase.auth.signOut()
@@ -153,18 +169,48 @@ export default function DashboardPage() {
   }
 
   const copyCapsuleLink = async (capsule: Capsule) => {
-    await navigator.clipboard?.writeText(getCapsuleUrl(capsule))
-    setToast(t('dashShareCopied') || 'Link kopiert.')
+    const url = getCapsuleUrl(capsule)
+    let copied = false
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url)
+        copied = true
+      }
+    } catch {
+      copied = false
+    }
+    if (!copied) {
+      // Never claim success when the copy failed: try the legacy path, then
+      // show the link itself.
+      const field = document.createElement('textarea')
+      field.value = url
+      field.setAttribute('readonly', '')
+      field.style.position = 'fixed'
+      field.style.opacity = '0'
+      document.body.appendChild(field)
+      field.select()
+      try { copied = document.execCommand('copy') } catch { copied = false }
+      document.body.removeChild(field)
+      if (!copied) window.prompt(t('dashCopyLink'), url)
+    }
+    if (copied) {
+      setToast(t('dashShareCopied') || 'Link kopiert.')
+      window.setTimeout(() => setToast(''), 2500)
+    }
     setShareOpen(null)
-    window.setTimeout(() => setToast(''), 2500)
   }
 
   const handleShareCapsule = async (capsule: Capsule) => {
     const url = getCapsuleUrl(capsule)
     if (navigator.share) {
-      await navigator.share({ title: capsule.title || 'Message Future Me', url })
-      setShareOpen(null)
-      return
+      try {
+        await navigator.share({ title: capsule.title || 'Message Future Me', url })
+        setShareOpen(null)
+        return
+      } catch (err: any) {
+        // The user cancelled the share sheet: not an error, do nothing.
+        if (err?.name === 'AbortError') return
+      }
     }
     await copyCapsuleLink(capsule)
   }
@@ -173,12 +219,46 @@ export default function DashboardPage() {
     window.open(`/capsule/${capsuleId}?print=1`, '_blank', 'noopener,noreferrer')
   }
 
+  // Keep the profile language in sync so other devices start in the same language.
+  useEffect(() => {
+    if (!user?.id) return
+    ;(supabase.from('profiles') as any)
+      .update({ preferred_language: locale })
+      .eq('id', user.id)
+      .then(() => {})
+  }, [locale, supabase, user?.id])
+
+  // Close the share menu on Escape or a click outside (its wrapper carries the id).
+  useEffect(() => {
+    if (!shareOpen) return
+    const menuId = `share-${shareOpen}`
+    const onPointerDown = (event: PointerEvent) => {
+      const root = document.getElementById(menuId)
+      if (root && !root.contains(event.target as Node)) setShareOpen(null)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShareOpen(null)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [shareOpen])
+
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center" style={{ backgroundColor: 'var(--parchment-light)' }}>
-        <div className="flex flex-col items-center gap-4">
-          <div className="h-12 w-12 animate-spin rounded-full border-4 border-t-primary" style={{ borderColor: 'var(--parchment)' }} />
-          <p className="text-ink-light">{t('dashLoading')}</p>
+      <div className="min-h-screen" dir={dir} style={{ backgroundColor: 'var(--parchment-light)' }}>
+        <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
+          <div className="skeleton mb-6 h-10 w-64 rounded-2xl" />
+          <div className="mb-8 grid grid-cols-3 gap-2 sm:gap-4">
+            {[0, 1, 2].map((i) => <div key={i} className="skeleton h-24 rounded-2xl" />)}
+          </div>
+          <div className="space-y-4">
+            {[0, 1, 2].map((i) => <div key={i} className="skeleton h-32 rounded-3xl" />)}
+          </div>
+          <p className="sr-only">{t('dashLoading')}</p>
         </div>
       </div>
     )
@@ -192,7 +272,7 @@ export default function DashboardPage() {
           <div className="flex items-center gap-2">
             <LanguageSwitcher />
             <span className="hidden max-w-[220px] truncate text-sm text-ink-light md:block">{user?.email}</span>
-            <Button variant="ghost" size="sm" onClick={handleLogout} aria-label="Logout">
+            <Button variant="ghost" size="sm" onClick={handleLogout} aria-label={t('authLogout')}>
               <LogOut className="h-4 w-4" />
             </Button>
           </div>
@@ -206,7 +286,14 @@ export default function DashboardPage() {
       )}
 
       <main className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
-        <span className="sr-only">{t('dashDeliveryTestError')}</span>
+        {loadError && (
+          <div role="alert" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <span>{t('dashLoadError')}</span>
+            <Button variant="secondary" size="sm" onClick={() => { setLoading(true); if (user?.id) fetchCapsules(user.id) }}>
+              {t('dashRetry')}
+            </Button>
+          </div>
+        )}
         <section className="mb-7 flex flex-col gap-4 sm:mb-10 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t('dashTitleLetters')}</p>
@@ -217,12 +304,10 @@ export default function DashboardPage() {
               {capsules.length === 0 ? t('dashNoCapsules') : t('dashCountSummary', { pending: stats.pending, arrived: stats.arrived })}
             </p>
           </div>
-          <Link href="/capsule/new" className="w-full sm:w-auto">
-            <Button className="h-12 w-full rounded-2xl px-5 sm:w-auto">
-              <Plus className="h-5 w-5" />
-              {t('dashNewLetter')}
-            </Button>
-          </Link>
+          <Button href="/capsule/new" className="h-12 w-full rounded-2xl px-5 sm:w-auto">
+            <Plus className="h-5 w-5" />
+            {t('dashNewLetter')}
+          </Button>
         </section>
 
         <section className="mb-8 grid grid-cols-3 gap-2 sm:gap-4">
@@ -242,16 +327,42 @@ export default function DashboardPage() {
           })}
         </section>
 
+        <div className="mb-4 flex flex-wrap gap-2">
+          {([
+            ['all', t('dashAllCapsules')],
+            ['draft', t('dashBalloonDrafts')],
+            ['pending', t('dashBalloonPending')],
+            ['arrived', t('dashBalloonArrived')],
+          ] as Array<[CapsuleFilter, string]>).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={filter === value}
+              onClick={() => setFilter(value)}
+              className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                filter === value
+                  ? 'border-primary bg-primary/10 text-primary'
+                  : 'border-[#EDE4D8] bg-white/70 text-ink-light hover:border-primary/30 hover:text-ink'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {capsules.length > 0 && filtered.length === 0 && (
+          <p className="mb-4 text-sm text-ink-light">{t('dashNoFilterMatch')}</p>
+        )}
+
         {capsules.length === 0 ? (
           <section className="rounded-3xl border border-[#EDE4D8] bg-[#FFFBF7] p-8 text-center sm:p-12">
             <Calendar className="mx-auto mb-5 h-12 w-12 text-primary" />
             <h2 className="mb-2 text-3xl font-bold text-ink" style={{ fontFamily: 'Cormorant Garamond, serif' }}>{t('dashEmptyTitle')}</h2>
             <p className="mx-auto mb-6 max-w-md text-ink-light">{t('dashEmptyText')}</p>
-            <Link href="/capsule/new"><Button>{t('dashFirstLetter')}</Button></Link>
+            <Button href="/capsule/new">{t('dashFirstLetter')}</Button>
           </section>
         ) : (
           <section className="space-y-4">
-            {capsules.map(capsule => {
+            {filtered.map(capsule => {
               const openable = isCapsuleOpenable(capsule)
               const editable = canEditCapsule(capsule)
               const body = stripContent(capsule.content)
@@ -281,7 +392,7 @@ export default function DashboardPage() {
                         {capsule.status === 'scheduled' && openable && (
                           <Badge variant="info"><Send className="h-3 w-3" /> {t('dashBadgeMailPending')}</Badge>
                         )}
-                        <span className="text-xs text-ink-light">{formatDate(capsule.delivery_date, locale)}</span>
+                        <span className="text-xs text-ink-light">{formatDate(capsule.delivery_date, locale)} · {capsule.timezone}</span>
                         {editable && capsule.status === 'scheduled' && (
                           <span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">{t('dashEditWindow')}</span>
                         )}
@@ -294,30 +405,27 @@ export default function DashboardPage() {
 
                     <div className="flex flex-wrap items-center gap-2 md:justify-end">
                       {openable && (
-                        <Link href={`/capsule/${capsule.id}`}>
-                          <Button variant="secondary" size="sm"><Eye className="h-4 w-4" /> {t('dashReadBtn')}</Button>
-                        </Link>
+                        <Button href={`/capsule/${capsule.id}`} variant="secondary" size="sm"><Eye className="h-4 w-4" /> {t('dashReadBtn')}</Button>
                       )}
                       {editable && (
-                        <Link href={capsule.status === 'draft' ? `/capsule/new?draft=${capsule.id}` : `/capsule/new?edit=${capsule.id}`}>
-                          <Button variant="ghost" size="sm" aria-label={t('editorEdit')}><Edit3 className="h-4 w-4" /> <span className="hidden sm:inline">{t('editorEdit')}</span></Button>
-                        </Link>
+                        <Button href={capsule.status === 'draft' ? `/capsule/new?draft=${capsule.id}` : `/capsule/new?edit=${capsule.id}`} variant="ghost" size="sm" aria-label={t('editorEdit')}><Edit3 className="h-4 w-4" /> <span className="hidden sm:inline">{t('editorEdit')}</span></Button>
                       )}
-                      <div className="relative">
-                        <Button variant="ghost" size="sm" aria-label={t('dashShare')} aria-expanded={shareOpen === capsule.id} onClick={() => setShareOpen(shareOpen === capsule.id ? null : capsule.id)}>
+                      <div className="relative" id={`share-${capsule.id}`}>
+                        <Button variant="ghost" size="sm" aria-label={t('dashShare')} aria-expanded={shareOpen === capsule.id} aria-haspopup="menu" onClick={() => setShareOpen(shareOpen === capsule.id ? null : capsule.id)}>
                           <Share2 className="h-4 w-4" />
                         </Button>
                         {shareOpen === capsule.id && (
-                          <div className="absolute right-0 top-10 z-20 w-48 rounded-2xl border border-[#EDE4D8] bg-white p-2 shadow-xl">
-                            <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-parchment" onClick={() => handleShareCapsule(capsule)}>
+                          <div role="menu" className="absolute right-0 top-10 z-20 w-48 rounded-2xl border border-[#EDE4D8] bg-white p-2 shadow-xl">
+                            <button role="menuitem" className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-parchment" onClick={() => handleShareCapsule(capsule)}>
                               <Share2 className="h-4 w-4" /> {t('dashShare')}
                             </button>
-                            <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-parchment" onClick={() => copyCapsuleLink(capsule)}>
+                            <button role="menuitem" className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-parchment" onClick={() => copyCapsuleLink(capsule)}>
                               <Copy className="h-4 w-4" /> {t('dashCopyLink')}
                             </button>
-                            <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-parchment" onClick={() => handlePrintCapsule(capsule.id)}>
+                            <button role="menuitem" className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-parchment" onClick={() => handlePrintCapsule(capsule.id)}>
                               <Printer className="h-4 w-4" /> {t('dashPrintPdf')}
                             </button>
+                            <p className="px-3 pb-1 pt-2 text-[11px] leading-snug text-ink-light">{t('dashPrintHint')}</p>
                           </div>
                         )}
                       </div>

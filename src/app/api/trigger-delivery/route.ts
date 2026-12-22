@@ -48,6 +48,22 @@ export async function GET(request: NextRequest) {
           continue
         }
 
+        // Claim before sending (compare-and-set on sent_at), exactly like the
+        // cron: a parallel call or the cron itself must never mail twice.
+        const { data: claimed, error: claimError } = await supabase
+          .from('capsules')
+          .update({ sent_at: new Date().toISOString() })
+          .eq('id', capsule.id)
+          .is('sent_at', null)
+          .select('id')
+          .maybeSingle()
+
+        if (claimError) throw claimError
+        if (!claimed) {
+          results.skipped = (results.skipped || 0) + 1
+          continue
+        }
+
         const language = capsule.profiles?.preferred_language === 'ar' ? 'ar' : capsule.profiles?.preferred_language === 'en' ? 'en' : 'de'
 
         // Send email
@@ -60,6 +76,8 @@ export async function GET(request: NextRequest) {
         )
 
         if (!emailResult.success) {
+          // Nothing was sent: release the claim so a later run can retry.
+          await supabase.from('capsules').update({ sent_at: null }).eq('id', capsule.id)
           results.failed.push({ id: capsule.id, error: emailResult.error })
           continue
         }
@@ -67,7 +85,7 @@ export async function GET(request: NextRequest) {
         // Update status
         const { error } = await supabase
           .from('capsules')
-          .update({ status: 'delivered', sent_at: new Date().toISOString() })
+          .update({ status: 'delivered' })
           .eq('id', capsule.id)
 
         if (error) {

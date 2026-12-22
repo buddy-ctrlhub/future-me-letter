@@ -37,7 +37,7 @@ assert(editor.includes("t('editorPreciseDate')"), 'Editor exact date label shoul
 assert(editor.includes("t('editorDeliveryPreviewLine'"), 'Editor delivery preview line should be translated.')
 assert(!/Präzises Datum|Uhrzeit|Unbenannter Brief|Konnte Entwurf|Zeichen/.test(editor), 'Editor still has hardcoded German UI text.')
 
-assert(dashboard.includes("t('dashDeliveryTestError')"), 'Dashboard test delivery error should be translated.')
+assert(!dashboard.includes("{t('dashDeliveryTestError')}"), 'Dashboard must not render a delivery error unconditionally.')
 assert(dashboard.includes("t('dashDeleteError')"), 'Dashboard delete error should be translated.')
 assert(auth.includes("t('authSendError')"), 'Auth send fallback should be translated.')
 assert(editor.includes('language: locale'), 'Editor AI helper should send the selected language.')

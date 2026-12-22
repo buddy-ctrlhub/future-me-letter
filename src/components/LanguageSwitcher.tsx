@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Check, ChevronDown, Globe } from 'lucide-react'
 import { Locale, useI18n } from '@/lib/i18n'
@@ -29,7 +29,15 @@ export function LanguageSwitcher() {
   const { locale, setLocale, dir } = useI18n()
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([])
   const menuId = useId()
+
+  // Move focus into the listbox so it can be driven by the keyboard.
+  useEffect(() => {
+    if (!open) return
+    optionRefs.current[order.indexOf(locale)]?.focus()
+  }, [open, locale])
 
   useEffect(() => {
     if (!open) return
@@ -39,7 +47,10 @@ export function LanguageSwitcher() {
       }
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key === 'Escape') {
+        setOpen(false)
+        triggerRef.current?.focus()
+      }
     }
     document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
@@ -49,9 +60,25 @@ export function LanguageSwitcher() {
     }
   }, [open])
 
+  // APG listbox keys: Arrow/Home/End move focus, the option buttons activate.
+  const onListKeyDown = (event: ReactKeyboardEvent) => {
+    const options = optionRefs.current.filter((el): el is HTMLButtonElement => el !== null)
+    const index = options.indexOf(document.activeElement as HTMLButtonElement)
+    let next = -1
+    if (event.key === 'ArrowDown') next = (index + 1) % options.length
+    else if (event.key === 'ArrowUp') next = (index - 1 + options.length) % options.length
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = options.length - 1
+    if (next >= 0) {
+      event.preventDefault()
+      options[next]?.focus()
+    }
+  }
+
   return (
     <div ref={rootRef} className="relative print:hidden">
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
@@ -78,6 +105,7 @@ export function LanguageSwitcher() {
             id={menuId}
             role="listbox"
             aria-label={menuLabel[locale]}
+            onKeyDown={onListKeyDown}
             initial={{ opacity: 0, y: -6, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.97 }}
@@ -86,11 +114,12 @@ export function LanguageSwitcher() {
               dir === 'rtl' ? 'left-0' : 'right-0'
             }`}
           >
-            {order.map((item) => {
+            {order.map((item, index) => {
               const active = item === locale
               return (
                 <li key={item}>
                   <button
+                    ref={(el) => { optionRefs.current[index] = el }}
                     type="button"
                     role="option"
                     aria-selected={active}
